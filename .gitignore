@@ -1,0 +1,10 @@
+.DS_Store
+node_modules/
+__pycache__/
+*.pyc
+.claude/
+.codex/
+.agents/
+skills-lock.json
+_archive/
+tmp/

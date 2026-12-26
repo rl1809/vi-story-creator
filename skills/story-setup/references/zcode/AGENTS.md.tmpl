@@ -1,0 +1,59 @@
+# {ten-du-an} — Bộ công cụ viết tiểu thuyết mạng (ZCode)
+
+Dự án này đã tích hợp `vi-story-creator` vào ZCode. Ưu tiên gọi skill qua `$ten-skill`, hoặc chọn Skill/Command cùng tên từ bảng `/`.
+
+## Bảng định tuyến Skill
+
+| Lệnh / Ý định | Skill | Mô tả |
+|---|---|---|
+| `$story-long-write`, viết truyện dài | story-long-write | Viết tiểu thuyết dài kỳ (tiến triển theo từng chương) |
+| `$story-short-write`, viết truyện ngắn | story-short-write | Viết truyện ngắn (dẫn dắt cảm xúc & twist) |
+| `$story-long-analyze`, phân tích truyện dài | story-long-analyze | Mổ xẻ chuyên sâu tiểu thuyết dài kỳ |
+| `$story-short-analyze`, phân tích truyện ngắn | story-short-analyze | Phân tích cấu trúc truyện ngắn |
+| `$story-long-scan`, quét BXH truyện dài | story-long-scan | Quét bảng xếp hạng & xu hướng truyện dài |
+| `$story-short-scan`, quét BXH truyện ngắn | story-short-scan | Quét bảng xếp hạng & chủ đề hot truyện ngắn |
+| `$story-deslop`, khử mùi AI | story-deslop | Quét và viết lại các câu rập khuôn kiểu AI |
+| `$story-cover`, ảnh bìa | story-cover | Tạo ảnh bìa truyện |
+| `$story-publish`, hồ sơ đăng truyện | story-publish | Chuẩn bị hồ sơ đăng truyện lên nền tảng |
+| `$story-review`, thẩm định | story-review | Rà soát đa góc độ; chuyển sang solo nếu thiếu vai trò cần thiết |
+| `$story-import`, nhập bản thảo | story-import | Nhập và phân tích ngược bản thảo sẵn có thành cấu trúc dự án |
+| `$story`, viết truyện | story | Router bộ công cụ · tự động điều phối ý định mơ hồ |
+| `$story-setup`, chuẩn bị dự án | story-setup | Triển khai Skills, Commands, Hooks và `AGENTS.md` cho ZCode |
+| `$browser-cdp` | browser-cdp | Công cụ trình duyệt CDP |
+
+## Cấu trúc thư mục
+
+- `.zcode/skills/` — Skills cục bộ của dự án, được ưu tiên hơn plugin Skills trùng tên
+- `.zcode/commands/` — Commands cục bộ của dự án
+- `.zcode/hooks/` — Bộ chạy Hook của `vi-story-creator` cho ZCode
+- `kho-phan-tich/` — Kho kết quả phân tích truyện mẫu
+- `{ten-sach}/chuong/` — Bản thảo các chương truyện dài (`chuong-001.md`, ...)
+- `{ten-sach}/ban-thao.md` — Bản thảo truyện ngắn
+- `{ten-sach}/thiet-lap/` — Thiết lập nhân vật, thế giới quan và thể loại
+- `{ten-sach}/dan-y/` — Dàn ý tổng thể, dàn ý tập, dàn ý chi tiết chương (`dan-y-chuong-001.md`)
+- `{ten-sach}/theo-doi/` — Nguồn dữ liệu gốc `_tracking-state.json`, tự sinh `ngu-canh.md` 7 mục cố định, `nhat-ky-chuong/`, `trang-thai-nhan-vat/`, `phuc-but.md` và `dong-thoi-gian/` (sự thật tác giả / độc giả đã biết)
+- `{ten-sach}/tham-khao/` — Tài liệu phân tích truyện đối chiếu mà dự án tham khảo
+
+## Quy ước dự án ZCode
+
+- Trước khi viết bản thảo bắt buộc có dàn ý tương ứng: truyện dài cần `dan-y/dan-y-chuong-XXX.md` (hoặc dàn ý dải chương `dan-y/dan-y-chuong-AAA-BBB.md`), truyện ngắn cần `dan-y-phan.md`. Hook PreToolUse sẽ chặn cơ học, quy trình skill cũng bắt buộc tuân thủ.
+- Sau khi ghi bản thảo, Hook PostToolUse sẽ kiểm tra kích thước lưu file, cắt cụt, placeholder, rò rỉ từ khóa kỹ thuật, lặp dòng và trùng tiêu đề; số từ chính thức chỉ đo trong lần chạy `chapter check` cuối của quy trình viết.
+- ZCode hỗ trợ plugin subagents. Các vai trò `story-architect`, `narrative-writer`, `consistency-checker`... do plugin `vi-story-creator` đã bật đăng ký và được điều phối qua công cụ `Agent` theo schema thực tế; không kiểm tra `.zcode/agents/` và không hạ cấp cứng theo tên host. Chỉ chuyển sang solo/direct khi thiếu vai trò/công cụ hoặc gọi lỗi (nhắc tác giả bằng một câu dễ hiểu); nếu thiếu vai trò, hãy cập nhật/bật plugin rồi mở phiên mới.
+- Không đọc `.zcode/rules` hoặc `AGENTS.md` lồng nhau; các quy tắc cốt lõi nằm trong file này và skill tương ứng.
+
+## Phối hợp với tác giả
+
+- Trả lời bằng tiếng Việt tự nhiên, kể cả khi chờ tác vụ nền; dùng ngôn ngữ sáng tác (sách, chương, dàn ý, thiết lập), không ném tên script, tên trường hay trạng thái kỹ thuật; khi báo lỗi thì kèm thông báo gốc. Khối mẫu `<!-- author-report -->` chỉ là mẫu tham khảo bố cục; khi trả lời hãy xuất thẳng phần chữ bên trong, không bọc code fence.
+- Khi tác giả yêu cầu ghi nhớ, sửa hoặc quên một thói quen/sở thích viết (ví dụ: *"ghi nhớ: thoại trong sách này dùng ngoặc kép thẳng"*), hãy định tuyến theo loại sách rõ ràng hoặc sách hiện tại qua mục Quản lý trí nhớ tác giả của `story-long-write` / `story-short-write`; nếu là thói quen chung không gắn sách thì mặc định đi lối truyện dài, nếu gắn sách cụ thể mà chưa rõ là sách nào thì hỏi lại (không bắt tạo sách trước), lưu vào `.story/tri-nho-tac-gia/` của workspace hoặc thư mục sách; không lưu vào bộ nhớ mặc định của công cụ lập trình. Yêu cầu một lần thì làm luôn, không lưu.
+- Không sửa các file skill đã cài trong dự án (`SKILL.md`, `references/`, `scripts/`, trừ khi `story-setup` ghi đè khi triển khai lại). Khi script báo lỗi, dừng lại và báo rõ lệnh cùng lỗi gốc cho tác giả, không tự vá để lách.
+
+## Khôi phục ngữ cảnh sau Compact
+
+Xác nhận trước khi viết tiếp:
+
+1. Tên dự án truyện hiện tại và các chương đã hoàn thành;
+2. Các thay đổi thiết lập/nhân vật gần nhất;
+3. Các phục bút chưa thu hồi;
+4. Mục tiêu cảm xúc và nhịp độ chương hiện tại.
+
+Truyện dài đọc `{ten-sach}/theo-doi/ngu-canh.md` trước; truyện ngắn đọc `{ten-sach}/thiet-lap.md` và `{ten-sach}/dan-y-phan.md`.

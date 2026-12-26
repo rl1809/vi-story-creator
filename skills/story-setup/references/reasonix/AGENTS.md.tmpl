@@ -1,0 +1,66 @@
+# {ten-du-an} — Bộ công cụ viết tiểu thuyết mạng (Reasonix)
+
+Dự án này đã triển khai lớp tương thích Reasonix của các skill `vi-story-creator` (chỉ gồm skills).
+
+## Bảng định tuyến Skill
+
+Reasonix phát hiện `SKILL.md` từ `.agents/skills` của dự án (khi triển khai độc lập là symlink trỏ về `skills/`; khi dùng chung với Antigravity sẽ giữ `.agents/skills` là thư mục thật để Reasonix quét bình thường). Cũng có thể cài qua `reasonix plugin install` từ `reasonix-plugin.json` ở thư mục gốc repo. Ưu tiên gọi qua lối vào skill của Reasonix; nếu client chưa hiện lệnh trực tiếp, có thể nhắc tên skill bằng ngôn ngữ tự nhiên.
+
+| Ý định | Skill | Mô tả |
+|------|-------|------|
+| Viết truyện dài / mở sách / viết tiếp | story-long-write | Viết tiểu thuyết dài kỳ (tiến triển theo từng chương) |
+| Viết truyện ngắn | story-short-write | Viết truyện ngắn (dẫn dắt cảm xúc & twist) |
+| Phân tích truyện dài | story-long-analyze | Mổ xẻ chuyên sâu tiểu thuyết dài kỳ |
+| Phân tích truyện ngắn | story-short-analyze | Phân tích cấu trúc truyện ngắn |
+| Quét BXH truyện dài | story-long-scan | Quét bảng xếp hạng & xu hướng truyện dài |
+| Quét BXH truyện ngắn | story-short-scan | Quét bảng xếp hạng & chủ đề hot truyện ngắn |
+| Khử mùi AI | story-deslop | Quét và viết lại các câu rập khuôn kiểu AI |
+| Ảnh bìa | story-cover | Thiết kế prompt ảnh bìa; sinh ảnh cần `GPT_IMAGE_API_KEY` |
+| Hồ sơ đăng truyện | story-publish | Chuẩn bị hồ sơ đăng truyện lên nền tảng |
+| Thẩm định | story-review | Rà soát đa góc độ; mặc định solo/direct fallback trên Reasonix |
+| Nhập bản thảo | story-import | Nhập và phân tích ngược bản thảo sẵn có thành cấu trúc dự án |
+| Bộ công cụ viết truyện | story | Tự động điều phối ý định mơ hồ |
+| Chuẩn bị dự án / triển khai | story-setup | Khởi tạo cấu trúc dự án và hướng dẫn dùng skill |
+| Đăng nhập trình duyệt / thu thập | browser-cdp | Công cụ trình duyệt CDP; cần nền tảng cho phép chạy script/điều khiển trình duyệt |
+
+## Lưu ý tương thích Reasonix
+
+- Chỉ triển khai skills và file `AGENTS.md` này: Reasonix quét `.agents/skills` để tìm `SKILL.md` và nạp `AGENTS.md` làm chỉ dẫn dự án. Kiểm tra khả năng phát hiện skill bằng `reasonix doctor capabilities`.
+- Tạm chưa triển khai hooks/custom agents cho Reasonix: chốt chặn dàn ý trước khi viết, nhắc nhở commit, tự động nạp ngữ cảnh session/compact không chặn cứng mà được thực hiện như ràng buộc mềm trong quy trình skill.
+- Các skill có gọi agent chuyên môn (thẩm định đa góc độ của `story-review`, `narrative-writer` / `story-architect` của `story-long-write`...) sẽ chạy theo chế độ solo/direct; báo ngắn gọn bằng lời dễ hiểu với tác giả (ví dụ: *"lần này tôi sẽ tự thực hiện trực tiếp"*), tránh thuật ngữ kỹ thuật.
+- Trên Windows chưa bật symlink, cài đặt plugin gốc từ `reasonix-plugin.json` ở thư mục gốc repo.
+- Tạo ảnh bìa trong `story-cover` cần `GPT_IMAGE_API_KEY`; nếu chỉ thiết kế prompt ảnh bìa thì không cần khóa này.
+
+## Cấu trúc thư mục
+
+- `skills/` — Thư mục skills cục bộ của dự án, gồm 14 skill của `vi-story-creator`
+- `kho-phan-tich/` — Kho kết quả phân tích truyện mẫu
+- `{ten-sach}/chuong/` — Bản thảo các chương truyện dài (`chuong-001.md`, ...)
+- `{ten-sach}/ban-thao.md` — Bản thảo truyện ngắn
+- `{ten-sach}/thiet-lap/` — Thiết lập nhân vật, thế giới quan, văn phong
+- `{ten-sach}/dan-y/` — Dàn ý tổng thể, dàn ý tập, dàn ý chi tiết chương (`dan-y-chuong-001.md`)
+- `{ten-sach}/theo-doi/` — Nguồn dữ liệu gốc `_tracking-state.json`, tự sinh `ngu-canh.md` 7 mục cố định, `nhat-ky-chuong/`, `trang-thai-nhan-vat/`, `phuc-but.md` và `dong-thoi-gian/` (sự thật tác giả / độc giả đã biết)
+- `{ten-sach}/tham-khao/` — Tài liệu phân tích truyện đối chiếu
+
+## Ràng buộc viết
+
+- Trước khi viết bản thảo bắt buộc có dàn ý tương ứng: truyện dài cần `dan-y/dan-y-chuong-XXX.md` (hoặc dàn ý dải chương `dan-y/dan-y-chuong-AAA-BBB.md`), truyện ngắn cần `dan-y-phan.md`.
+- Reasonix chưa triển khai hook chặn cứng; khi chạy skill viết phải tự kiểm tra dàn ý, ngữ cảnh và file theo dõi theo quy trình skill, không được bỏ qua.
+- Khi không có custom agents thì thực thi solo/direct; nếu skill yêu cầu gọi `story-architect`, `narrative-writer`..., hãy trực tiếp đảm nhận và báo ngắn gọn bằng lời tự nhiên cho tác giả.
+- **Khử mùi AI sau mỗi chương** (không có hook kiểm tra thay): ngay sau khi lưu bản thảo, hãy rà soát các mẫu câu rập khuôn `review_required` theo quy trình khử mùi của skill viết (danh sách từ chỉ giúp định vị ngữ cảnh, không máy móc xóa sạch); nếu chạy được node, chạy `scripts/check-ai-patterns.js --check --mode=auto --respect-skip --fail-on=review_required {file-ban-thao}`. Ưu tiên viết lại chỗ dính `review_required`; nếu giữ lại cần nêu lý do ngắn gọn (truyện dài dùng `--ack <rule>:<lý-do>`). Nếu tác giả nói rõ *"chương này không khử mùi"*, có thể thêm `<!-- khu-mui:bo-qua -->` dưới dòng tiêu đề.
+
+## Phối hợp với tác giả
+
+- Trả lời bằng tiếng Việt tự nhiên, kể cả khi chờ tác vụ nền; dùng ngôn ngữ sáng tác (sách, chương, dàn ý, thiết lập), không ném tên script, tên trường hay trạng thái kỹ thuật; khi báo lỗi thì kèm thông báo gốc. Khối mẫu `<!-- author-report -->` chỉ là mẫu tham khảo bố cục; khi trả lời hãy xuất thẳng phần chữ bên trong, không bọc code fence.
+- Khi tác giả yêu cầu ghi nhớ, sửa hoặc quên một thói quen/sở thích viết (ví dụ: *"ghi nhớ: thoại trong sách này dùng ngoặc kép thẳng"*), hãy định tuyến theo loại sách rõ ràng hoặc sách hiện tại qua mục Quản lý trí nhớ tác giả của `story-long-write` / `story-short-write`; nếu là thói quen chung không gắn sách thì mặc định đi lối truyện dài, nếu gắn sách cụ thể mà chưa rõ là sách nào thì hỏi lại (không bắt tạo sách trước), lưu vào `.story/tri-nho-tac-gia/` của workspace hoặc thư mục sách; không lưu vào bộ nhớ mặc định của công cụ lập trình. Yêu cầu một lần thì làm luôn, không lưu.
+- Không sửa các file skill đã cài trong dự án (`SKILL.md`, `references/`, `scripts/`, trừ khi `story-setup` ghi đè khi triển khai lại). Khi script báo lỗi, dừng lại và báo rõ lệnh cùng lỗi gốc cho tác giả, không tự vá để lách.
+
+## Khôi phục ngữ cảnh sau Compact
+
+Thông tin trọng tâm cần nắm:
+1. Tên dự án truyện hiện tại và tiến độ chương
+2. Các thay đổi thiết lập nhân vật gần nhất
+3. Danh sách phục bút chưa giải quyết
+4. Mục tiêu cảm xúc và nhịp độ chương hiện tại
+
+Truyện dài đọc `{ten-sach}/theo-doi/ngu-canh.md` trước; truyện ngắn đọc `{ten-sach}/thiet-lap.md` và `{ten-sach}/dan-y-phan.md`.

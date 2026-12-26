@@ -1,0 +1,46 @@
+# {ten-du-an} — Bộ công cụ viết tiểu thuyết mạng
+
+## Bảng định tuyến Skill
+
+| Lệnh | Skill | Mô tả |
+|------|-------|------|
+| `/story-long-write`, `/viet-truyen-dai` | story-long-write | Viết tiểu thuyết dài kỳ (tiến triển theo từng chương) |
+| `/story-short-write`, `/viet-truyen-ngan` | story-short-write | Viết truyện ngắn (dẫn dắt cảm xúc & twist) |
+| `/story-long-analyze`, `/phan-tich-dai` | story-long-analyze | Mổ xẻ chuyên sâu tiểu thuyết dài kỳ |
+| `/story-short-analyze`, `/phan-tich-ngan` | story-short-analyze | Phân tích cấu trúc truyện ngắn |
+| `/story-long-scan`, `/quet-bxh-dai` | story-long-scan | Quét bảng xếp hạng & xu hướng truyện dài |
+| `/story-short-scan`, `/quet-bxh-ngan` | story-short-scan | Quét bảng xếp hạng & chủ đề hot truyện ngắn |
+| `/story-deslop`, `/khu-mui-ai` | story-deslop | Quét và viết lại các câu rập khuôn kiểu AI |
+| `/story-cover`, `/anh-bia` | story-cover | Tạo ảnh bìa truyện |
+| `/story-publish`, `/dang-truyen` | story-publish | Chuẩn bị hồ sơ đăng truyện lên nền tảng |
+| `/story-review`, `/tham-dinh` | story-review | Rà soát phản biện đa góc độ |
+| `/story-import`, `/nhap-ban-thao` | story-import | Nhập và phân tích ngược bản thảo sẵn có thành cấu trúc dự án |
+| `/story`, `/viet-truyen` | story | Router bộ công cụ · tự động điều phối ý định mơ hồ |
+| `/story-setup`, `/chuan-bi-du-an` | story-setup | Triển khai môi trường · triển khai một chạm hooks/rules/agents |
+| `/browser-cdp` | browser-cdp | Công cụ trình duyệt CDP |
+
+## Cấu trúc thư mục
+
+- `kho-phan-tich/` — Kho kết quả phân tích truyện mẫu
+- `{ten-sach}/chuong/` — Bản thảo các chương truyện dài (`chuong-001.md`, ...)
+- `{ten-sach}/ban-thao.md` — Bản thảo truyện ngắn
+- `{ten-sach}/thiet-lap/` — Thiết lập nhân vật, thế giới quan, văn phong
+- `{ten-sach}/dan-y/` — Dàn ý tổng thể, dàn ý tập, dàn ý chi tiết đơn chương hoặc dải chương (`dan-y-chuong-XXX.md` / `dan-y-chuong-AAA-BBB.md`)
+- `{ten-sach}/theo-doi/` — Nguồn dữ liệu gốc `_tracking-state.json`, tự sinh `ngu-canh.md` 7 mục cố định, `nhat-ky-chuong/`, `trang-thai-nhan-vat/`, `phuc-but.md` và `dong-thoi-gian/` (sự thật tác giả / độc giả đã biết)
+- `{ten-sach}/tham-khao/` — Tài liệu phân tích truyện đối chiếu
+
+## Phối hợp với tác giả
+
+- Trả lời bằng tiếng Việt tự nhiên, kể cả khi chờ tác vụ nền; dùng ngôn ngữ sáng tác (sách, chương, dàn ý, thiết lập), không ném tên script, tên trường hay trạng thái kỹ thuật; khi báo lỗi thì kèm thông báo gốc. Khối mẫu `<!-- author-report -->` chỉ là mẫu tham khảo bố cục; khi trả lời hãy xuất thẳng phần chữ bên trong, không bọc code fence.
+- Khi tác giả yêu cầu ghi nhớ, sửa hoặc quên một thói quen/sở thích viết (ví dụ: *"ghi nhớ: thoại trong sách này dùng ngoặc kép thẳng"*), hãy định tuyến theo loại sách rõ ràng hoặc sách hiện tại qua mục Quản lý trí nhớ tác giả của `story-long-write` / `story-short-write`; nếu là thói quen chung không gắn sách thì mặc định đi lối truyện dài, nếu gắn sách cụ thể mà chưa rõ là sách nào thì hỏi lại (không bắt tạo sách trước), lưu vào `.story/tri-nho-tac-gia/` của workspace hoặc thư mục sách; không lưu vào bộ nhớ tích hợp của công cụ lập trình (như auto memory). Yêu cầu một lần thì làm luôn, không lưu.
+- Không sửa các file skill đã cài trong dự án (`SKILL.md`, `references/`, `scripts/`, trừ khi `story-setup` ghi đè khi triển khai lại). Khi script báo lỗi, dừng lại và báo rõ lệnh cùng lỗi gốc cho tác giả, không tự vá để lách.
+
+## Khôi phục ngữ cảnh sau Compact
+
+Sau khi Compact, `CLAUDE.md` sẽ được nạp lại; cần khôi phục các thông tin viết sau:
+1. Tên dự án truyện hiện tại và tiến độ chương
+2. Các thay đổi thiết lập nhân vật gần nhất
+3. Danh sách phục bút chưa giải quyết
+4. Mục tiêu cảm xúc và nhịp độ chương hiện tại
+
+Truyện dài đọc `{ten-sach}/theo-doi/ngu-canh.md` trước; truyện ngắn đọc `{ten-sach}/thiet-lap.md` và `{ten-sach}/dan-y-phan.md`.

@@ -1,0 +1,17 @@
+{
+  "name": "vi-story-creator",
+  "version": "1.0.0",
+  "description": "Bộ công cụ viết tiểu thuyết mạng tiếng Việt trọn gói cho Codex CLI (14 skills, 62 gói thể loại, bộ lọc khử mùi AI tiếng Việt, local dashboard).",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "dashboard": "node skills/story/scripts/dashboard-server.mjs",
+    "sync:assets": "python3 scripts/sync-shared-assets.py sync",
+    "sync:refs": "python3 scripts/shared-references.py sync",
+    "check:assets": "python3 scripts/sync-shared-assets.py check",
+    "check:refs": "python3 scripts/shared-references.py check"
+  }
+}

@@ -1,0 +1,127 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "name": "deslop-guide",
+      "source": "skills/story-deslop/references/deslop-guide.md",
+      "targets": [
+        "skills/story-setup/references/agent-references/deslop-guide.md"
+      ]
+    },
+    {
+      "name": "deslop-signal-index",
+      "source": "skills/story-deslop/references/signal-index.md",
+      "targets": [
+        "skills/story-setup/references/agent-references/signal-index.md"
+      ]
+    },
+    {
+      "name": "author-memory-reference",
+      "source": "skills/story-long-write/references/author-memory.md",
+      "targets": [
+        "skills/story-short-write/references/author-memory.md"
+      ]
+    },
+    {
+      "name": "prose-banned-words",
+      "source": "skills/story-deslop/references/banned-words.md",
+      "targets": [
+        "skills/story-setup/references/agent-references/banned-words.md"
+      ]
+    },
+    {
+      "name": "long-flow-opening-plan",
+      "source": "skills/story-long-write/references/flow-opening-plan.md",
+      "targets": [
+        "skills/story-setup/references/agent-references/flow-opening-plan.md"
+      ]
+    },
+    {
+      "name": "long-flow-outline",
+      "source": "skills/story-long-write/references/flow-outline.md",
+      "targets": [
+        "skills/story-setup/references/agent-references/flow-outline.md"
+      ]
+    },
+    {
+      "name": "long-flow-drafting",
+      "source": "skills/story-long-write/references/flow-drafting.md",
+      "targets": [
+        "skills/story-setup/references/agent-references/flow-drafting.md"
+      ]
+    },
+    {
+      "name": "long-benchmark-recall",
+      "source": "skills/story-long-write/references/benchmark-recall.md",
+      "targets": [
+        "skills/story-setup/references/agent-references/benchmark-recall.md"
+      ]
+    },
+    {
+      "name": "style-resolution",
+      "source": "skills/story-deslop/references/style-resolution.md",
+      "targets": [
+        "skills/story-review/references/style-resolution.md",
+        "skills/story-setup/references/agent-references/style-resolution.md"
+      ]
+    },
+    {
+      "name": "short-selling-point-protection",
+      "source": "skills/story-deslop/references/short-deslop.md",
+      "targets": [
+        "skills/story-review/references/short-deslop.md",
+        "skills/story-setup/references/agent-references/short-deslop.md"
+      ]
+    }
+  ],
+  "derived_groups": [],
+  "tree_groups": [
+    {
+      "name": "long-genre-styles",
+      "source": "skills/story-long-write/references/genre-styles",
+      "targets": [
+        "skills/story-setup/references/agent-references/genre-styles"
+      ],
+      "files": [
+        "huyen-huyen-tien-hiep-truyen-thong.md",
+        "hinh-su-pha-an-trinh-tham.md",
+        "dong-nhan-anime-nam.md",
+        "lich-su-gia-tuong-quyen-muu.md",
+        "lich-su-nao-dong-thien-man.md",
+        "dam-my-song-nam-chu.md",
+        "co-dai-dien-van-kinh-doanh.md",
+        "co-ngon-trach-dau-trong-sinh.md",
+        "co-ngon-nao-dong-xuyen-sach.md",
+        "nu-nien-dai-quan-hon.md",
+        "nu-mat-the-thien-tai-tich-tru.md",
+        "nu-ao-choang-showbiz.md",
+        "quan-truong-thuong-chien-cong-so.md",
+        "gia-toc-tong-mon-tu-tien.md",
+        "ngon-tinh-huyen-huyen-tien-hiep.md",
+        "ngu-thu-toan-dan-chuyen-chuc.md",
+        "xuyen-nhanh-vo-han-luu.md",
+        "trinh-tham-linh-di.md",
+        "khang-chien-diep-chien-quan-su.md",
+        "mat-the-quy-tac-khoa-huyen.md",
+        "game-esports-the-thao.md",
+        "khoa-hoc-hac-cong-nghe.md",
+        "huyen-huyen-nao-dong-pha-lo-trinh.md",
+        "hien-ngon-nao-dong-hong-chuyen.md",
+        "nam-nien-dai-nong-thon.md",
+        "nam-giai-tri-showbiz.md",
+        "nam-trong-sinh-thanh-xuan.md",
+        "am-thuc-doi-thuong-kinh-doanh.md",
+        "cong-so-hon-nhan-hien-thuc.md",
+        "ky-ao-phuong-tay-lanh-chua.md",
+        "chu-thien-van-gioi-xuyen-khong.md",
+        "hao-mon-nguoc-luyen-truy-the.md",
+        "truyen-dai-tong-hop.md",
+        "do-thi-doi-thuong-than-hao.md",
+        "do-thi-nao-dong-he-thong.md",
+        "do-thi-cao-thu-tu-chan.md",
+        "do-thi-cao-vo-di-nang.md",
+        "thanh-xuan-vuon-truong-ngot-sung.md"
+      ]
+    }
+  ]
+}

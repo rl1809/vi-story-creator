@@ -1,0 +1,55 @@
+# {ten-du-an} — Bộ công cụ viết tiểu thuyết mạng (Codex CLI)
+
+## Bảng định tuyến Skill
+
+Trong Codex CLI, ưu tiên gọi qua `$ten-skill` hoặc `/skills`; ngôn ngữ tự nhiên cũng có thể kích hoạt skill tương ứng.
+
+| Lệnh / Ý định | Skill | Mô tả |
+|---|---|---|
+| `$story-long-write`, viết truyện dài | story-long-write | Viết tiểu thuyết dài kỳ (tiến triển theo từng chương) |
+| `$story-short-write`, viết truyện ngắn | story-short-write | Viết truyện ngắn (dẫn dắt cảm xúc & twist) |
+| `$story-long-analyze`, phân tích truyện dài | story-long-analyze | Mổ xẻ chuyên sâu tiểu thuyết dài kỳ |
+| `$story-short-analyze`, phân tích truyện ngắn | story-short-analyze | Phân tích cấu trúc truyện ngắn |
+| `$story-long-scan`, quét BXH truyện dài | story-long-scan | Quét bảng xếp hạng & xu hướng truyện dài |
+| `$story-short-scan`, quét BXH truyện ngắn | story-short-scan | Quét bảng xếp hạng & chủ đề hot truyện ngắn |
+| `$story-deslop`, khử mùi AI | story-deslop | Quét và viết lại các câu rập khuôn kiểu AI |
+| `$story-cover`, ảnh bìa | story-cover | Thiết kế prompt / tạo ảnh bìa truyện |
+| `$story-publish`, đăng truyện | story-publish | Chuẩn bị hồ sơ đăng truyện (tên, tóm tắt, tag) |
+| `$story-review`, thẩm định | story-review | Rà soát phản biện đa góc độ |
+| `$story-import`, nhập bản thảo | story-import | Ngược phân tích bản thảo cũ thành cấu trúc dự án |
+| `$story`, viết truyện | story | Router điều phối + mở local dashboard |
+| `$story-setup`, chuẩn bị dự án | story-setup | Triển khai hooks, agents và `AGENTS.md` |
+| `$browser-cdp` | browser-cdp | Công cụ tự động hóa trình duyệt qua CDP |
+
+## Cấu trúc thư mục
+
+- `kho-phan-tich/` — Kho kết quả phân tích truyện mẫu
+- `{ten-sach}/chuong/` — Bản thảo các chương truyện dài (`chuong-001.md`, ...)
+- `{ten-sach}/ban-thao.md` — Bản thảo truyện ngắn
+- `{ten-sach}/thiet-lap/` — Thiết lập nhân vật, thế giới quan, văn phong
+- `{ten-sach}/dan-y/` — Dàn ý tổng thể, dàn ý tập, dàn ý chi tiết chương (`dan-y-chuong-001.md`)
+- `{ten-sach}/theo-doi/` — Nguồn dữ liệu gốc `_tracking-state.json`, tự sinh `ngu-canh.md`, `phuc-but.md`, `nhat-ky-chuong/`, `trang-thai-nhan-vat/` và `dong-thoi-gian/` (sự thật tác giả / độc giả đã biết)
+- `{ten-sach}/tham-khao/` — Tài liệu phân tích truyện đối chiếu
+
+## Quy ước dự án Codex CLI
+
+- Codex custom agents đặt tại `.codex/agents/*.toml`; sau khi trust hãy mở phiên mới. Nếu vẫn gặp `unknown agent_type`, tự động chuyển sang chế độ solo/direct fallback theo quy trình của skill.
+- Codex hooks đặt tại `.codex/hooks.json` và `.codex/hooks/`; lớp `.codex/` của dự án cần được trust và duyệt trong `/hooks` để chạy tự động.
+- Bắt buộc có dàn ý trước khi viết bản thảo: truyện dài cần `dan-y/dan-y-chuong-XXX.md` (hoặc dàn ý dải chương `dan-y/dan-y-chuong-AAA-BBB.md`), truyện ngắn cần `dan-y-phan.md`. Hook Codex sẽ chặn cơ học nếu thiếu.
+
+## Phối hợp với tác giả
+
+- Trả lời bằng tiếng Việt tự nhiên, trao đổi theo ngôn ngữ sáng tác (sách, chương, dàn ý, nhân vật, phục bút), không ném tên script hay trạng thái kỹ thuật trừ khi báo lỗi (khi lỗi thì kèm thông báo gốc).
+- Khối mẫu đánh dấu `<!-- author-report -->` chỉ là mẫu bố cục; khi trả lời hãy xuất thẳng nội dung bên trong, không bọc code fence.
+- Khi tác giả yêu cầu ghi nhớ / sửa / xóa thói quen viết (ví dụ: *"ghi nhớ: thoại dùng ngoặc kép thẳng"*), định tuyến qua mục Quản lý trí nhớ tác giả của `story-long-write` / `story-short-write` để lưu vào `.story/tri-nho-tac-gia/` (không lưu vào memory mặc định của coding tool). Yêu cầu một lần thì làm luôn, không lưu.
+- Không tự sửa file skill đã cài (`SKILL.md`, `references/`, `scripts/` — trừ khi chạy lại `$story-setup` để cập nhật). Nếu script báo lỗi, dừng lại và báo rõ lệnh cùng lỗi gốc cho tác giả.
+
+## Khôi phục ngữ cảnh sau Compact
+
+Thông tin trọng tâm cần nắm:
+1. Tên dự án truyện hiện tại và tiến độ chương
+2. Các thay đổi thiết lập nhân vật gần nhất
+3. Danh sách phục bút chưa giải quyết
+4. Mục tiêu cảm xúc và nhịp độ chương hiện tại
+
+Truyện dài đọc `{ten-sach}/theo-doi/ngu-canh.md` trước; truyện ngắn đọc `{ten-sach}/thiet-lap.md` và `{ten-sach}/dan-y-phan.md`.

@@ -1,0 +1,58 @@
+# {ten-du-an} — Bộ công cụ viết tiểu thuyết mạng (Agent đa dụng / Web AI)
+
+Dự án này tích hợp các skill `vi-story-creator` theo dạng file phổ quát: đọc `skills/*/SKILL.md` và đọc tiếp `skills/*/references/` khi cần. Khi không có hooks gốc hay custom agents, việc kiểm tra bản thảo được thực hiện qua quy trình skill và phân vai chuyển sang solo/direct fallback.
+
+## Bảng định tuyến Skill
+
+Ưu tiên gọi tên skill bằng ngôn ngữ tự nhiên; nếu nền tảng hỗ trợ lệnh tùy chỉnh thì có thể ánh xạ bảng dưới đây thành lệnh.
+
+| Ý định | Skill | Mô tả |
+|------|-------|------|
+| Viết truyện dài / mở sách / viết tiếp | story-long-write | Viết tiểu thuyết dài kỳ (tiến triển theo từng chương) |
+| Viết truyện ngắn | story-short-write | Viết truyện ngắn (dẫn dắt cảm xúc & twist) |
+| Phân tích truyện dài | story-long-analyze | Mổ xẻ chuyên sâu tiểu thuyết dài kỳ |
+| Phân tích truyện ngắn | story-short-analyze | Phân tích cấu trúc truyện ngắn |
+| Quét BXH truyện dài | story-long-scan | Quét bảng xếp hạng & xu hướng truyện dài |
+| Quét BXH truyện ngắn | story-short-scan | Quét bảng xếp hạng & chủ đề hot truyện ngắn |
+| Khử mùi AI | story-deslop | Quét và viết lại các câu rập khuôn kiểu AI |
+| Ảnh bìa | story-cover | Tạo ảnh bìa truyện |
+| Hồ sơ đăng truyện | story-publish | Chuẩn bị hồ sơ đăng truyện lên nền tảng |
+| Thẩm định | story-review | Rà soát đa góc độ; chuyển sang rà soát đơn luồng khi không có custom agents |
+| Nhập bản thảo | story-import | Nhập và phân tích ngược bản thảo sẵn có thành cấu trúc dự án |
+| Bộ công cụ viết truyện | story | Tự động điều phối ý định mơ hồ |
+| Chuẩn bị dự án / triển khai | story-setup | Cấu trúc dự án phổ quát và hướng dẫn dùng skill |
+| Đăng nhập trình duyệt / thu thập | browser-cdp | Công cụ trình duyệt CDP; cần nền tảng cho phép chạy script/điều khiển trình duyệt |
+
+## Cấu trúc thư mục
+
+- `skills/` — Thư mục skills cục bộ của dự án; agent nên đọc `SKILL.md` tương ứng trước rồi mới đọc `references/` khi cần
+- `kho-phan-tich/` — Kho kết quả phân tích truyện mẫu
+- `{ten-sach}/chuong/` — Bản thảo các chương truyện dài (`chuong-001.md`, ...)
+- `{ten-sach}/ban-thao.md` — Bản thảo truyện ngắn
+- `{ten-sach}/thiet-lap/` — Thiết lập nhân vật, thế giới quan, văn phong
+- `{ten-sach}/dan-y/` — Dàn ý tổng thể, dàn ý tập, dàn ý chi tiết chương (`dan-y-chuong-001.md`)
+- `{ten-sach}/theo-doi/` — Nguồn dữ liệu gốc `_tracking-state.json`, tự sinh `ngu-canh.md` 7 mục cố định, `nhat-ky-chuong/`, `trang-thai-nhan-vat/`, `phuc-but.md` và `dong-thoi-gian/` (sự thật tác giả / độc giả đã biết)
+- `{ten-sach}/tham-khao/` — Tài liệu phân tích truyện đối chiếu
+
+## Quy ước sử dụng chung
+
+- Trước khi viết bản thảo cần có dàn ý: truyện dài cần `dan-y/dan-y-chuong-XXX.md` (hoặc dàn ý dải chương `dan-y/dan-y-chuong-AAA-BBB.md`), truyện ngắn cần `dan-y-phan.md`.
+- Trên nền tảng không có hooks, agent phải tự kiểm tra dàn ý, ngữ cảnh và file theo dõi khi thực thi skill viết.
+- Trên nền tảng không có custom agents, thực thi theo chế độ solo/direct; khi skill yêu cầu gọi `story-architect`, `narrative-writer`..., hãy trực tiếp hoàn thành và báo ngắn gọn bằng lời tự nhiên cho tác giả (ví dụ: *"lần này tôi sẽ tự thực hiện trực tiếp"*), tránh thuật ngữ kỹ thuật.
+- **Khử mùi AI sau mỗi chương** (không có hook kiểm tra thay): ngay sau khi lưu bản thảo, hãy rà soát các mẫu câu rập khuôn `review_required` theo quy trình khử mùi của skill viết (danh sách từ chỉ giúp định vị ngữ cảnh, không máy móc xóa sạch); nếu chạy được node, chạy `scripts/check-ai-patterns.js --check --mode=auto --respect-skip --fail-on=review_required {file-ban-thao}`. Ưu tiên viết lại chỗ dính `review_required`; nếu giữ lại cần nêu lý do ngắn gọn (truyện dài dùng `--ack <rule>:<lý-do>`). Nếu tác giả nói rõ *"chương này không khử mùi"*, có thể thêm `<!-- khu-mui:bo-qua -->` dưới dòng tiêu đề.
+
+## Phối hợp với tác giả
+
+- Trả lời bằng tiếng Việt tự nhiên, kể cả khi chờ tác vụ nền; dùng ngôn ngữ sáng tác (sách, chương, dàn ý, thiết lập), không ném tên script, tên trường hay trạng thái kỹ thuật; khi báo lỗi thì kèm thông báo gốc. Khối mẫu `<!-- author-report -->` chỉ là mẫu tham khảo bố cục; khi trả lời hãy xuất thẳng phần chữ bên trong, không bọc code fence.
+- Khi tác giả yêu cầu ghi nhớ, sửa hoặc quên một thói quen/sở thích viết (ví dụ: *"ghi nhớ: thoại trong sách này dùng ngoặc kép thẳng"*), hãy định tuyến theo loại sách rõ ràng hoặc sách hiện tại qua mục Quản lý trí nhớ tác giả của `story-long-write` / `story-short-write`; nếu là thói quen chung không gắn sách thì mặc định đi lối truyện dài, nếu gắn sách cụ thể mà chưa rõ là sách nào thì hỏi lại (không bắt tạo sách trước), lưu vào `.story/tri-nho-tac-gia/` của workspace hoặc thư mục sách; không lưu vào bộ nhớ mặc định của công cụ lập trình. Yêu cầu một lần thì làm luôn, không lưu.
+- Không sửa các file skill đã cài trong dự án (`SKILL.md`, `references/`, `scripts/`, trừ khi `story-setup` ghi đè khi triển khai lại). Khi script báo lỗi, dừng lại và báo rõ lệnh cùng lỗi gốc cho tác giả, không tự vá để lách.
+
+## Khôi phục ngữ cảnh sau Compact
+
+Thông tin trọng tâm cần nắm:
+1. Tên dự án truyện hiện tại và tiến độ chương
+2. Các thay đổi thiết lập nhân vật gần nhất
+3. Danh sách phục bút chưa giải quyết
+4. Mục tiêu cảm xúc và nhịp độ chương hiện tại
+
+Truyện dài đọc `{ten-sach}/theo-doi/ngu-canh.md` trước; truyện ngắn đọc `{ten-sach}/thiet-lap.md` và `{ten-sach}/dan-y-phan.md`.
