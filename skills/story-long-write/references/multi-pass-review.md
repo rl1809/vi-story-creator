@@ -1,0 +1,25 @@
+# Pipeline nhiều vòng review theo khía cạnh
+
+Nguyên tắc: LLM viết không stable, mục tiêu không phải oneshot ngon luôn. Mục tiêu là bản nháp qua các vòng review độc lập theo từng khía cạnh, sửa lỗi, ra bản final. Skill/rules chỉ giảm lỗi nền, không thay vòng review.
+
+## Luồng chuẩn mỗi chương
+
+1. **Draft**: viết nháp theo dàn ý, canon DB lát cắt, sổ continuity, văn phong sách. Chấp nhận nháp có lỗi.
+2. **Review song song theo khía cạnh** (mỗi reviewer chỉ nhìn một khía cạnh, không biết kết luận của reviewer khác, trích dẫn đoạn văn làm bằng chứng):
+   - `canon-continuity`: mâu thuẫn canon DB, đếm ngày/tuổi/số liệu/thang giá, đạo cụ vị trí cất, người chết/kiến thức nhân vật, đường tin.
+   - `logic-causality`: nhân quả, động cơ phản diện/cấp trên, bằng chứng, vật lý cảnh hành động, luật bàn tay vàng, POV.
+   - `character-voice`: xưng hô theo cặp, thoại lệch bối cảnh/vị thế, tính cách nhất quán, quan hệ chênh giai cấp có nền.
+   - `structure-pacing`: lặp khuôn mẫu chương/cảnh kết, nhịp mỏng, cảnh bị kể lướt, móc đầu/kết chương, bàn tay vàng ngủ yên, phục bút bị quên.
+   - `prose-deslop`: mùi AI, lặp cụm/câu, đoạn vụn, khẩu hiệu lặp, chi tiết đời sống lặp (món ăn, màu áo), vỡ bức tường thứ tư.
+3. **Gộp lỗi**: tổng biên dedupe lỗi trùng giữa các reviewer, phân tầng chặn cứng / đáng kể / hạt sạn nhỏ. Lỗi không có trích dẫn bằng chứng thì loại.
+4. **Fix**: một lượt sửa duy nhất xử lý chặn cứng + đáng kể; hạt sạn nhỏ sửa nếu rẻ, còn lại ghi sổ nợ biên tập. Sao lưu bản nháp trước sửa.
+5. **Verify**: chạy postflight + canon check + regression chương mẫu. Chỉ review lại khía cạnh còn lỗi chặn cứng, tối đa một vòng hai. Không review lại toàn bộ.
+6. **Final**: cập nhật canon DB, sổ continuity, tracking commit. Báo cáo lỗi đã sửa theo khía cạnh và điểm yếu còn lại.
+
+## Vì sao tách khía cạnh
+
+Một reviewer nhìn tất cả sẽ bỏ sót theo điểm mù của chính model viết. Tách khía cạnh ép mỗi lượt rà vào một lớp lỗi, bằng chứng trích dẫn buộc lỗi phải thật, dedupe tránh sửa trùng, ngân sách một vòng sửa + một vòng verify chặn cứng giữ điểm dừng.
+
+## Vai trò model
+
+Reviewer nên khác lượt viết: subagent độc lập hoặc LLM khác. Người viết không tự chấm bài của mình trong cùng context. Tổng biên là phiên chính, quyết định lỗi nào thật, lỗi nào bắt nhầm.
