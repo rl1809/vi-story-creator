@@ -23,3 +23,8 @@ Một reviewer nhìn tất cả sẽ bỏ sót theo điểm mù của chính mod
 ## Vai trò model
 
 Reviewer nên khác lượt viết: subagent độc lập hoặc LLM khác. Người viết không tự chấm bài của mình trong cùng context. Tổng biên là phiên chính, quyết định lỗi nào thật, lỗi nào bắt nhầm.
+
+## Checklist bổ sung sau Chương 11
+
+- `canon-continuity` phải kiểm tra lệnh cấm/quy củ vừa thiết lập trong chương có bị chính chương vi phạm ở đoạn sau không, và vị trí vật phẩm trong không gian cảnh có nhất quán khi nhân vật di chuyển giữa các phòng/sân không.
+- `logic-causality` phải kiểm tra hành vi nhân vật có trái lệnh cấp trên vừa nhận mà không có lý do viết rõ không.
