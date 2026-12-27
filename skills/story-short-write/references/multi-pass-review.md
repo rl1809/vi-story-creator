@@ -40,3 +40,10 @@ Reviewer nên khác lượt viết: subagent độc lập hoặc LLM khác. Ngư
 2. Chạy `scripts/ledger_validator.py` trên file JSON: BLOCK thì sửa nháp trước khi review, WARN phải xử lý hoặc ghi lý do giữ nguyên.
 3. Scene-Transition Check đọc mảng scenes: mùa vụ, thời gian, đồ vật trên tay giữa hai cảnh liên tiếp phải khớp; chi tiết vật lý trong văn phải có mốc hành động trong scenes.
 4. Code lo số liệu và trạng thái cứng, reviewer LLM lo động cơ, nhân quả mềm, văn phong. Không dùng Lean/formal proof trừ khi hệ thống luật truyện phức tạp tới mức cần chứng minh invariant.
+
+## Final Polish Pass (bắt buộc sau lượt sửa, trước bàn giao)
+Lượt sửa lỗi logic dễ sinh lỗi vá cục bộ. Sau khi sửa, chạy một lượt polish nhẹ chỉ làm ba việc, đọc lại toàn chương chứ không đọc riêng đoạn vừa vá:
+1. Xóa lặp câu, lặp hành động, lặp ý liền kề do chèn vá; câu giải thích phòng thủ với critic phải cắt hoặc chuyển thành hành động/chi tiết tự nhiên.
+2. Kiểm tra tư thế vật lý xuyên cảnh: đứng/ngồi, cầm/đặt vật, vị trí nhân vật; động tác sót lại từ bản cũ khi trạng thái đã đổi là lỗi chặn.
+3. Lọc câu giải thích luật vượt góc nhìn hiện tại của nhân vật: giới hạn sức mạnh chưa được nhân vật trải nghiệm thì chưa được khẳng định trong lời kể, để dành cho cảnh nhân vật thật sự chạm vào giới hạn đó.
+Đồng thời kiểm tra cliffhanger sau vá: giải pháp vừa duyệt trong chương không được tự giải luôn nguy cơ cuối chương; số tiền, hạn chót bị đòi ở kết chương phải vượt nguồn lực sẵn có hoặc kèm điều kiện mới.
