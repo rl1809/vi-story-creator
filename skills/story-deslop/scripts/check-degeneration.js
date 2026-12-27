@@ -25,7 +25,7 @@ const MARKDOWN_BOLD_RE = /\*\*[^*\n]{2,120}\*\*/;
 
 const PLACEHOLDER_PATTERNS = [
   {
-    re: /(?:là|tư cách là)\s+(?:một\s+)?(?:AI|trí tuệ nhân tạo|mô hình ngôn ngữ(?:\s+lớn)?|trợ lý AI|chatbot)(?=[\s,.!?;:)\]"”]|tôi|không thể|$)/i,
+    re: /(?:là|tư cách là)\s+(?:một\s+)?(?:(?-i:AI)|trí tuệ nhân tạo|mô hình ngôn ngữ(?:\s+lớn)?|trợ lý (?-i:AI)|chatbot)(?=[\s,.!?;:)\]"”]|tôi|không thể|$)/i,
     label: 'Rò rỉ meta (AI tự xưng)',
     hard: false,
   },
