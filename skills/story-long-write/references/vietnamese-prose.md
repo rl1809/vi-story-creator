@@ -145,3 +145,7 @@ Quy tắc: thuật ngữ mới phải được hiểu qua hành động/hệ qu�
 - **Thang giá nhất quán:** mọi chi tiêu đối chiếu lương, tiền thuốc, giá đan đã chốt; nhân vật nghèo không mua vật xa xỉ so với thu nhập, ưu tiên tự làm/tiền phàm nhân.
 - **Đạo cụ đã nhắc phải dùng:** vật xuất hiện đầu chương (tờ đơn, thư, ấn) phải được dùng hoặc nhắc lại trong chương, không biến mất.
 - **Lập luận không tự đá:** khẳng định về nét chữ/dấu vết phải nhất quán với kết luận nhân vật rút ra; thoại hỏi đáp phải khớp mốc thời gian nhân vật biết được.
+- **Đếm ngược thời gian phải khớp:** mốc hẹn ba ngày thì mỗi chương trôi qua phải trừ đúng một ngày; nhảy "sáng hôm sau" là đổi mốc đếm ngược ngay, và ngày cuối phải đẩy áp lực lên đỉnh.
+- **Quan hệ chênh giai cấp phải có nền:** hôn ước/ân nghĩa giữa hai nhà chênh lệch lớn cần một câu nền tảng (ân cứu mạng đời trước, nhà sa sút) ngay lần đầu nhắc tới; nhân vật xuất hiện đúng lúc phải có lý do có mặt từ trước và đã quan sát tình hình.
+- **Kẻ bám đuôi phải có động cơ thật:** phe địch đã biết địa chỉ thì bám đuôi là dằn mặt, dò địa hình/giờ giấc, không phải dò điều đã biết. Vật ghi chép bí mật chỉ chứa đúng công năng của nó, kế hoạch đối phó giữ trong đầu nếu nơi cất dễ bị đột nhập.
+- **Tên họ và kết chương:** nhân vật phụ gần nhau không trùng họ gây hiểu lầm huyết thống; khẩu hiệu chủ đề không lặp nguyên văn cuối mỗi chương, kết chương đổi hình ảnh cụ thể giàu sức căng; tiêu đề chương khớp số liệu/sự kiện thật trong chương.
