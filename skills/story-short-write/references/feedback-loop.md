@@ -23,3 +23,13 @@ Mục tiêu: pipeline tốt lên tổng quát qua từng chương thật, không
 - 5-10 chương đầu của mỗi truyện: feedback dày từng chương để neo giọng và bắt lỗi lớp sớm.
 - Sau đó: feedback thưa dần, rà theo cụm 5-10 chương, audit mỗi 100 chương với truyện nghìn chương.
 - Mỗi feedback xử lý đủ ba việc: vá chương, trích quy tắc generic nếu đủ điều kiện, chạy regression. Thiếu một việc là vòng feedback chưa khép.
+
+## Luật dừng feedback (ngân sách sửa)
+
+Feedback không tự có điểm dừng: mỗi chương luôn soi ra hạt sạn mới. Điểm dừng là quyết định vận hành, không phải cảm giác hết lỗi.
+
+1. Phân tầng mức độ: chặn cứng (mâu thuẫn canon, nhân quả đảo ngược, người chết sống lại) sửa ngay; đáng kể (lặp khuôn mẫu, thoại lệch bối cảnh, đạo cụ quên) sửa trong cùng lượt nếu rẻ; hạt sạn nhỏ (màu áo, món ăn lặp, câu chữ) ghi vào sổ nợ biên tập, sửa theo cụm mỗi 10 chương, không chặn chương mới.
+2. Ngân sách mỗi chương: tối đa một vòng tự review và một vòng vá. Vòng hai chỉ mở khi còn lỗi chặn cứng.
+3. Đóng băng quy tắc: sổ tay quy tắc generic chỉ thêm khi lỗi lặp lại từ hai chương trở lên hoặc anh chốt rõ. Một hạt sạn đơn lẻ không thành quy tắc mới.
+4. Nhịp thưa dần: 10 chương đầu feedback dày để dựng nền; sau đó rà theo cụm 5 chương, audit canon mỗi 10 chương, tổng rà mỗi 50 chương. Anh chỉ cần đọc bản đã vá kèm điểm yếu còn lại, không cần rà từng chương nữa.
+5. Tiêu chí dừng một cụm: không còn lỗi chặn cứng, canon DB khớp, regression đạt. Hạt sạn nhỏ còn lại ghi sổ nợ, không giữ chương lại.
