@@ -33,3 +33,6 @@ Feedback không tự có điểm dừng: mỗi chương luôn soi ra hạt sạn
 3. Đóng băng quy tắc: sổ tay quy tắc generic chỉ thêm khi lỗi lặp lại từ hai chương trở lên hoặc anh chốt rõ. Một hạt sạn đơn lẻ không thành quy tắc mới.
 4. Nhịp thưa dần: 10 chương đầu feedback dày để dựng nền; sau đó rà theo cụm 5 chương, audit canon mỗi 10 chương, tổng rà mỗi 50 chương. Anh chỉ cần đọc bản đã vá kèm điểm yếu còn lại, không cần rà từng chương nữa.
 5. Tiêu chí dừng một cụm: không còn lỗi chặn cứng, canon DB khớp, regression đạt. Hạt sạn nhỏ còn lại ghi sổ nợ, không giữ chương lại.
+
+## Ngưỡng đạt và audit theo cụm
+Chương đạt khi không còn lỗi chặn cứng và tối đa hai lỗi đáng kể; hạt sạn nhỏ ghi sổ nợ biên tập sửa theo cụm mười chương, không chặn chương mới. Review ngoài không dùng từng chương; audit theo cụm mười chương đo mật độ lỗi chặn cứng và đáng kể trên mỗi chương để biết pipeline có giảm lỗi thật không. Reviewer luôn tìm thấy hạt sạn khi soi kỹ, tiêu chí dừng là ngưỡng trên, không phải hết lỗi tuyệt đối.
