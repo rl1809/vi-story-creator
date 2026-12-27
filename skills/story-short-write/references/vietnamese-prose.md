@@ -127,3 +127,12 @@ Quy tắc: thuật ngữ mới phải được hiểu qua hành động/hệ qu�
 - Báo số đo thật: số từ, số đoạn ngắn, số cảnh báo, cụm lặp, chỗ đã sửa.
 - So với chương mẫu đã duyệt: nhịp đoạn, độ dài câu, mật độ thoại, mật độ Hán-Việt.
 - Tác giả là người chốt giọng; script chỉ giúp tìm chỗ đáng rà.
+
+## Rà logic tình tiết trước khi chốt chương
+
+- **Phản diện không tự yếu đi:** kẻ áp đảo tuyệt đối không giữ lại thứ hại mình nếu xé/hủy được dễ dàng; muốn hắn giữ, phải có cơ chế khóa (huyết khế phản phệ, phí lập khế, cần bên thứ ba giải) hoặc ngạo mạn có căn cứ và kế hoạch diệt khẩu rõ.
+- **Bằng chứng không tự dâng:** phản diện cáo già không bỏ quên sổ sách/bằng chứng phạm tội trước mặt nạn nhân; nhân vật chính biết tin qua nhìn thoáng, ký ức, kiểm đếm thừa thiếu hoặc sai lầm có giá của đối thủ.
+- **Đạo cụ không trùng hình:** vật kỳ ngộ/kim thủ chỉ phải khác hẳn đạo cụ thường trong cùng chương (sổ kho bìa đen thì kỳ ngộ là thẻ trúc/ngọc vỡ), tránh độc giả tưởng là một.
+- **Nhịp chuyển có lý do:** lệnh siết chặt buổi sáng thì buổi chiều không tự do trơn tru; hoặc lén trốn lúc đổi ca, hoặc đối thủ cố tình thả lỏng để ra tay, và sự dễ dãi bất thường phải được nhân vật nhận ra.
+- **Âm mưu có dấu vết cảm quan:** cháy/độc/bẫy tái diễn bi kịch cũ cần 2-3 dấu hiệu bất thường (mùi dầu hỏa, linh phù, vệt rưới sẵn) để độc giả tin đây là dàn dựng.
+- **Xưng hô theo bối cảnh:** cổ phong/tông môn dùng ta-ngươi, tiểu nhân, đệ tử, con với người nhà; tránh "tôi" hiện đại trong thoại cổ đại. Checker postflight cảnh báo thoại chứa "tôi" ở sách bối cảnh cổ đại và cảnh "bỏ quên" bằng chứng.
