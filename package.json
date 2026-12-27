@@ -12,6 +12,7 @@
     "sync:assets": "python3 scripts/sync-shared-assets.py sync",
     "sync:refs": "python3 scripts/shared-references.py sync",
     "check:assets": "python3 scripts/sync-shared-assets.py check",
-    "check:refs": "python3 scripts/shared-references.py check"
+    "check:refs": "python3 scripts/shared-references.py check",
+    "test": "node --test tests/*.test.js"
   }
 }

@@ -10,7 +10,7 @@ metadata: {"openclaw":{"source":"https://github.com/rl1809/vi-story-creator"}}
 
 Chạy trọn Phase 1–4 trong cùng một phiên làm việc; mặc định đọc file này + lát cắt gói thể loại (`node {gốc skill}/scripts/slice-genre-pack.js --stage plan|write`, `plan` lấy **mục 1–3**, `write` lấy **mục 4–5**).
 
-**24 gói thể loại (`references/genre-styles/`):** Truy thê hỏa táng trường (`truy-the-hoa-tang-truong.md`), Tổng tài hào môn (`tong-tai-hao-mon.md`), Thế tình vả mặt (`the-tinh-va-mat.md`), Công sở phản kích (`cong-so-phan-kich.md`), Trạch đấu cung đấu (`trach-dau-cung-dau.md`), Cổ ngôn tình duyên (`co-ngon-tinh-duyen.md`), Niên đại trọng sinh vả mặt (`nien-dai-trong-sinh-va-mat.md`), Não động thiết lập (`nao-dong-thiet-lap.md`), Báo thù vả mặt (`bao-thu-va-mat.md`), Ngọt sủng (`ngot-sung.md`), Tình thân ấm áp cứu rỗi (`tinh-than-am-ap-cuu-roi.md`), Showbiz ngôi sao (`showbiz-ngoi-sao.md`), Đam mỹ song nam chủ (`dam-my-song-nam-chu.md`), Nam đô thị phản kích (`nam-do-thi-phan-kich.md`), Nam lịch sử giả tưởng (`nam-lich-su-gia-tuong.md`), Nam trọng sinh vườn trường (`nam-trong-sinh-vuon-truong.md`), Nam huyền huyễn cao võ (`nam-huyen-huyen-cao-vo.md`), Vườn trường thanh xuân thầm thích (`vuon-truong-thanh-xuan-tham-thich.md`), Tiên hiệp kỳ ảo (`tien-hiep-ky-ao.md`), Mạt thế trọng sinh sinh tồn (`mat-the-trong-sinh-sinh-ton.md`), Đô thị huyền học kỳ ảo (`do-thi-huyen-hoc-ky-ao.md`), Trinh thám huyền bí (`trinh-tham-huyen-bi.md`), Quy tắc dân gian quái đàm (`quy-tac-dan-gian-quai-dam.md`), Truyện ngắn tổng hợp (`truyen-ngan-tong-hop.md`).
+**25 gói thể loại (`references/genre-styles/`):** Truy thê hỏa táng trường (`truy-the-hoa-tang-truong.md`), Tổng tài hào môn (`tong-tai-hao-mon.md`), Thế tình vả mặt (`the-tinh-va-mat.md`), Công sở phản kích (`cong-so-phan-kich.md`), Trạch đấu cung đấu (`trach-dau-cung-dau.md`), Cổ ngôn tình duyên (`co-ngon-tinh-duyen.md`), Niên đại trọng sinh vả mặt (`nien-dai-trong-sinh-va-mat.md`), Não động thiết lập (`nao-dong-thiet-lap.md`), Báo thù vả mặt (`bao-thu-va-mat.md`), Ngọt sủng (`ngot-sung.md`), Tình thân ấm áp cứu rỗi (`tinh-than-am-ap-cuu-roi.md`), Showbiz ngôi sao (`showbiz-ngoi-sao.md`), Đam mỹ song nam chủ (`dam-my-song-nam-chu.md`), Nam đô thị phản kích (`nam-do-thi-phan-kich.md`), Nam lịch sử giả tưởng (`nam-lich-su-gia-tuong.md`), Nam trọng sinh vườn trường (`nam-trong-sinh-vuon-truong.md`), Nam huyền huyễn cao võ (`nam-huyen-huyen-cao-vo.md`), Vườn trường thanh xuân thầm thích (`vuon-truong-thanh-xuan-tham-thich.md`), Tiên hiệp kỳ ảo (`tien-hiep-ky-ao.md`), Mạt thế trọng sinh sinh tồn (`mat-the-trong-sinh-sinh-ton.md`), Đô thị huyền học kỳ ảo (`do-thi-huyen-hoc-ky-ao.md`), Trinh thám huyền bí (`trinh-tham-huyen-bi.md`), Quy tắc dân gian quái đàm (`quy-tac-dan-gian-quai-dam.md`), Sex truyện ngắn (`sex-truyen-ngan.md`), Truyện ngắn tổng hợp (`truyen-ngan-tong-hop.md`).
 
 **Đọc theo giai đoạn và điều kiện** (chưa đến giai đoạn hoặc chưa khớp điều kiện thì không nạp trước):
 - **Phase 1–2 (chọn đề tài, chọn gói, viết `thiet-lap.md` và `dan-y-phan.md`)** → [references/short-plan.md](references/short-plan.md)
@@ -22,6 +22,13 @@ Chạy trọn Phase 1–4 trong cùng một phiên làm việc; mặc định đ
 Thứ tự ưu tiên: Yêu cầu lần này ＞ mục "Quy ước văn phong" & "Tác giả đã chốt" trong `thiet-lap.md` ＞ Bộ nhớ tác giả ＞ Lát cắt nguyên tác truyện mẫu ＞ Gói thể loại ＞ Mặc định của file này.
 
 ---
+
+- **Lớp bối cảnh, văn phong và trưởng thành (đọc có điều kiện, không nạp mặc định)**:
+  - Định vị sách ghi thêm `Gói bối cảnh tham chiếu`, `Gói trưởng thành tham chiếu`, `Mức trưởng thành` (R0-R4) và `Thanh ngôn ngữ`. Bốn lớp thể loại/bối cảnh/trưởng thành/thanh ngôn ngữ độc lập; không mặc định Việt Nam hóa bối cảnh.
+  - Sách chọn bối cảnh Việt thì đọc đúng một gói trong `references/setting-styles/` (đô thị hiện đại, linh dị dân gian, lịch sử giả tưởng, điền văn kinh doanh).
+  - Mở sách, viết chương và khử mùi AI đọc `references/vietnamese-prose.md`.
+  - Sách từ R1 trở lên đọc `references/adult-styles/README.md` và gói trưởng thành đã chọn. R3 là sắc rõ; R4 là sex trực diện, từ ngữ thô là lựa chọn thể loại. Nhân vật tình dục đều 18+, đồng thuận rõ, cảnh phải đổi quan hệ/cục diện và tracking hậu quả.
+  - Truyện nghìn chương: dàn ý phân cấp toàn truyện > đại arc > tập > cụm 10 chương > chương; ảnh chụp trạng thái mỗi 50 chương; kiểm toán phục bút/nhân vật/lặp mô-típ mỗi 100 chương.
 
 ## 2. Bút pháp truyện ngắn mạng và bảng nền tảng
 

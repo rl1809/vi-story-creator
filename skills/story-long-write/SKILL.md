@@ -33,6 +33,13 @@ Trước khi đặt bút, đọc xong sổ tay tương ứng với giai đoạn 
 >
 > Phiên bản: nếu `agents_version` trong `.story-deployed` ở gốc dự án lệch với `agents_version: 51`, vẫn kiểm tra và gọi subagent như thường, chỉ nhắc một câu: "Trợ lý viết đang ở bản cũ, chạy `$story-setup` (ZCode cần cập nhật plugin trước) rồi mở phiên mới"; nếu lớn hơn 51 thì nhắc thêm hãy cập nhật `vi-story-creator` trước. Chỉ hạ cấp solo/direct khi thiếu vai trò ở môi trường hiện tại hoặc không có khả năng gọi subagent; khi báo với tác giả chỉ nói "Lần này tôi sẽ tự viết".
 
+- **Lớp bối cảnh, văn phong và trưởng thành (đọc có điều kiện, không nạp mặc định)**:
+  - Định vị sách ghi thêm `Gói bối cảnh tham chiếu`, `Gói trưởng thành tham chiếu`, `Mức trưởng thành` (R0-R4) và `Thanh ngôn ngữ`. Bốn lớp thể loại/bối cảnh/trưởng thành/thanh ngôn ngữ độc lập; không mặc định Việt Nam hóa bối cảnh.
+  - Sách chọn bối cảnh Việt thì đọc đúng một gói trong `references/setting-styles/` (đô thị hiện đại, linh dị dân gian, lịch sử giả tưởng, điền văn kinh doanh).
+  - Mở sách, viết chương và khử mùi AI đọc `references/vietnamese-prose.md`.
+  - Sách từ R1 trở lên đọc `references/adult-styles/README.md` và gói trưởng thành đã chọn. R3 là sắc rõ; R4 là sex trực diện, từ ngữ thô là lựa chọn thể loại. Nhân vật tình dục đều 18+, đồng thuận rõ, cảnh phải đổi quan hệ/cục diện và tracking hậu quả.
+  - Truyện nghìn chương: dàn ý phân cấp toàn truyện > đại arc > tập > cụm 10 chương > chương; ảnh chụp trạng thái mỗi 50 chương; kiểm toán phục bút/nhân vật/lặp mô-típ mỗi 100 chương.
+
 ## Tra nhanh nền tảng và nam/nữ tần
 
 | Nền tảng | Trọng tâm nam tần | Trọng tâm nữ tần | Độ dài chương thông thường |

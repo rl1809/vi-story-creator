@@ -72,6 +72,13 @@
         "skills/story-review/references/short-deslop.md",
         "skills/story-setup/references/agent-references/short-deslop.md"
       ]
+    },
+    {
+      "name": "vietnamese-prose",
+      "source": "skills/story-long-write/references/vietnamese-prose.md",
+      "targets": [
+        "skills/story-short-write/references/vietnamese-prose.md"
+      ]
     }
   ],
   "derived_groups": [],
@@ -121,6 +128,35 @@
         "do-thi-cao-thu-tu-chan.md",
         "do-thi-cao-vo-di-nang.md",
         "thanh-xuan-vuon-truong-ngot-sung.md"
+      ]
+    },
+    {
+      "name": "setting-styles",
+      "source": "skills/story-long-write/references/setting-styles",
+      "targets": [
+        "skills/story-short-write/references/setting-styles"
+      ],
+      "files": [
+        "viet-nam-dien-van-kinh-doanh.md",
+        "viet-nam-do-thi-hien-dai.md",
+        "viet-nam-lich-su-gia-tuong.md",
+        "viet-nam-linh-di-dan-gian.md"
+      ]
+    },
+    {
+      "name": "adult-styles",
+      "source": "skills/story-long-write/references/adult-styles",
+      "targets": [
+        "skills/story-short-write/references/adult-styles"
+      ],
+      "files": [
+        "README.md",
+        "sac-co-dai-cung-dinh.md",
+        "sac-do-thi-truong-thanh.md",
+        "sac-huyen-huyen-song-tu.md",
+        "sac-ngon-tinh-nong.md",
+        "sac-nu-tan-chu-dong.md",
+        "sac-truyen-ngan.md"
       ]
     }
   ]

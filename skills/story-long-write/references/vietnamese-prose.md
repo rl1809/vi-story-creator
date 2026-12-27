@@ -1,0 +1,129 @@
+# Văn phong tiếng Việt cho vi-story-creator
+
+Dùng cho mọi sách viết bằng tiếng Việt, bất kể bối cảnh Trung Quốc, Việt Nam hay thế giới giả tưởng. File này quyết định cách diễn đạt; gói thể loại quyết định mô-típ và nhịp trả điểm đã; gói bối cảnh quyết định đời sống và xưng hô.
+
+## Nguyên tắc chung
+
+- Viết như truyện tiếng Việt gốc, không như bản dịch sát từng chữ từ tiếng Trung.
+- Câu chữ phục vụ cảnh: ai muốn gì, ai cản, cái giá là gì, thông tin mới ở đâu.
+- Quy tắc văn phong là mặc định. Yêu cầu hiện tại của tác giả và file văn phong của sách cao hơn file này.
+- Không sửa máy móc mọi cảnh báo của script. Cảnh báo là tín hiệu rà soát; người viết phán đoán theo ngữ cảnh rồi quét lại.
+
+## Nhịp đoạn và câu
+
+### Đoạn
+
+- Đoạn chính văn thường 1-3 câu, khoảng 25-60 từ. Đoạn dài hơn dùng cho miêu tả không gian, nội tâm hoặc chuyển cảnh.
+- Thoại tách dòng. Lời dẫn thoại ngắn, không kẹp mọi câu thoại bằng “hắn nói”, “nàng đáp”.
+- Tránh dãy đoạn cực ngắn kiểu điện tín: nhiều đoạn 3-8 từ liên tiếp làm chương vụn, mất hơi văn.
+- Đoạn một câu ngắn chỉ dùng khi chốt ý, bẻ nhịp, mở bí mật hoặc kết chương.
+- Mỗi đoạn nên có một việc: hành động, thông tin, cảm xúc, quyết định hoặc móc câu. Đoạn chỉ lặp lại ý trước thì cắt.
+
+### Câu
+
+- Câu hành động: chủ thể rõ, động từ mạnh, hệ quả thấy được.
+- Câu miêu tả: chọn 2-3 chi tiết có chức năng, không liệt kê mọi giác quan.
+- Câu nội tâm: ngắn khi nhân vật đang quyết định; dài hơn khi nhớ lại, tính toán, tự lừa mình.
+- Độ dài câu phải biến thiên. Dãy câu đều 10-15 từ nghe như máy; dãy câu đều 40 từ làm độc giả mệt.
+- Dấu chấm lửng, dấu gạch ngang, dấu chấm than dùng có chủ ý. Không rải để tạo kịch tính giả.
+
+## Tránh văn dịch
+
+### Cụm từ cần rà
+
+- “tiến hành”, “thông qua”, “một cách”, “đối với”, “về phía”, “trong quá trình”, “có thể nói là”, “không khỏi”, “bất giác” dùng quá nhiều.
+- “bị” và “được” lạm dụng: “bị hắn nhìn thấy”, “được nàng cứu giúp” khi viết thẳng tự nhiên hơn.
+- “một tia”, “một vệt”, “một cỗ”, “một luồng” lặp lại trong miêu tả cảm xúc/khí tức.
+- “ánh mắt lóe lên”, “khóe miệng cong lên”, “trong lòng chấn động”, “sắc mặt đại biến” dùng như nút bấm cảm xúc.
+- Cấu trúc phủ định song song: “không phải X, mà là Y”, “không chỉ X, mà còn Y” lặp nhiều lần trong một chương.
+- Câu mở đầu công thức: “Trong lòng hắn hiểu rõ”, “Hắn biết rằng”, “Ngay lúc này”, “Đúng lúc đó” xuất hiện dày.
+
+### Cách sửa
+
+- Đổi danh từ hóa thành hành động: “tiến hành kiểm tra” thành “kiểm tra”; “thông qua việc quan sát” thành “nhìn”.
+- Đổi nhãn cảm xúc thành lựa chọn: thay “hắn rất tức giận” bằng việc hắn đặt chén xuống, gọi đúng họ tên đối phương, rút lại lời hứa.
+- Đổi miêu tả chung thành chi tiết riêng của cảnh: mùi thuốc, tiếng thang máy, vết mực trên tay, tiền lẻ trong túi.
+- Giữ một vài cụm Hán-Việt/công thức thể loại nếu sách chọn giọng đó, nhưng không để chúng thay thế quan sát thật.
+
+## Hán-Việt theo thể loại
+
+| Thể loại/bối cảnh | Mật độ Hán-Việt | Cách dùng |
+|---|---|---|
+| Tiên hiệp, huyền huyễn cổ đại | Cao | Tông môn, linh căn, cảnh giới, pháp khí, đan dược, gia tộc, chấp pháp |
+| Cổ đại cung đình, trạch đấu | Cao vừa | Hậu viện, đích thứ, lễ nghi, phẩm cấp, hôn ước, gia phả |
+| Đô thị hiện đại Việt Nam | Thấp | Ưu tiên khẩu ngữ, công việc, tiền bạc, giấy tờ đời thường |
+| Linh dị dân gian Việt Nam | Vừa thấp | Bài vị, âm khí, nhân quả, cúng tế; tránh thuật ngữ tu tiên nếu không pha thể loại |
+| Khoa huyễn, game, hệ thống | Vừa | Thuật ngữ kỹ thuật nhất quán, giải thích bằng hệ quả |
+| Truyện sắc hiện đại | Thấp | Ngôn ngữ thân mật theo nhân vật, tránh Hán-Việt làm cảnh nóng thành văn tế |
+| Truyện sắc huyền huyễn | Vừa cao | Song tu, huyết mạch, cấm thuật; cảnh thân mật vẫn phải rõ cảm xúc và quyền chủ động |
+
+Quy tắc: thuật ngữ mới phải được hiểu qua hành động/hệ quả trong 1-2 chương đầu. Không mở chương bằng đoạn giải thích từ điển.
+
+## Xưng hô và khẩu ngữ
+
+- Lập ma trận xưng hô cho nhân vật chính: với cha mẹ, anh em, người yêu, cấp trên, cấp dưới, kẻ thù, người lạ.
+- Xưng hô đổi theo quan hệ: thân hơn, xa hơn, lên chức, cưới, ly hôn, nhận họ, lộ thân phận, phản bội.
+- Khẩu ngữ theo tuổi, nghề, vùng, học vấn. Dân công sở, shipper, thầy pháp, bà bán chợ, học sinh không nói cùng một giọng.
+- Tiếng lóng có hạn sử dụng: dùng ít, đúng thời điểm truyện; tránh nhồi meme làm truyện nhanh cũ.
+- Thoại hay là thoại có ý đồ: xin, ép, thử, giấu, khoe, đe, mặc cả, câu giờ. Thoại chỉ để giải thích bối cảnh thì cắt hoặc chuyển thành hành động.
+- Che tên nhân vật, người đọc vẫn nên đoán được ai nói qua độ dài câu, từ cửa miệng, cách xưng hô và điều nhân vật tránh nói.
+
+## Thành ngữ và hình ảnh
+
+- Thành ngữ, tục ngữ dùng khi nhân vật thật sự sẽ nói; người già, người quê, người học văn dùng khác người trẻ đô thị.
+- Không rải thành ngữ để “làm văn”: một chương chỉ cần vài chỗ đúng, sai chỗ sẽ thành sáo.
+- Hình ảnh so sánh lấy từ đời sống nhân vật: thợ sửa thấy máy móc, đan sư thấy lửa lò, shipper thấy đường và mưa, thầy pháp thấy nhang khói.
+- Tránh so sánh chung: đẹp như tiên, lạnh như băng, nhanh như chớp, tim đập như trống, nếu không có chi tiết riêng đi kèm.
+- Ẩn dụ lặp lại phải có chủ ý motif; lặp vô ý là mùi AI.
+
+## Cảm xúc và nội tâm
+
+- Cảm xúc viết bằng hành động, lựa chọn, cái giá và thay đổi xưng hô trước khi gọi tên cảm xúc.
+- Nội tâm không tóm tắt lại cảnh vừa xảy ra. Nội tâm phải thêm tính toán, ký ức, nỗi sợ, lời tự lừa hoặc quyết định.
+- Nhân vật mạnh không phải không sợ; nhân vật mạnh sợ đúng thứ và vẫn chọn.
+- Cảnh đau buồn tránh khóc lóc công thức. Chi tiết nhỏ đúng người đúng việc thường nặng hơn đoạn than dài.
+- Cảnh vui/thắng lợi phải có người chứng kiến, hệ quả vật chất hoặc thay đổi địa vị; không chỉ “mọi người chấn kinh”.
+- Cảnh sắc/trưởng thành: cảm xúc, quyền chủ động, ranh giới và hậu quả quan trọng như hành động thân mật. Thanh ngôn ngữ theo mức R và giọng nhân vật, không tự làm nhã hoặc tự làm thô trái cấu hình sách.
+
+## Tên riêng
+
+- Tên phải hợp bối cảnh, tuổi, gia đình, vùng và thể loại.
+- Tránh tên quá sáo hoặc khó phân biệt: nhiều nhân vật cùng âm đầu, cùng độ dài, cùng cảm giác “ngầu”.
+- Nhân vật phụ xuất hiện một lần không cần tên đẹp; gọi theo vai: bà bán nước, chú bảo vệ, trưởng phòng nhân sự.
+- Địa danh bịa phải nhất quán: quận, phường, làng, tông môn, phường thị, mỏ, linh điền không đổi tên giữa chương.
+- Tên chiêu thức, công pháp, pháp khí, hệ thống phải có logic đặt tên riêng của sách; không vay nguyên bộ tên nổi tiếng.
+
+## Học giọng tác giả
+
+- Neo giọng bằng chương mẫu tác giả đã duyệt, không bằng mô tả chung như “văn phong hay, cuốn hút”.
+- Khi tác giả sửa câu, lưu mẫu: câu gốc, câu sửa, lý do sửa. Chỉ rút quy tắc khi có ít nhất ba mẫu cùng kiểu.
+- Hồ sơ giọng nhân vật gồm: độ dài câu thoại, từ cửa miệng, cách xưng hô, điều hay giấu, điều không bao giờ nói.
+- Sau mỗi tập, rà lại: câu nào tác giả hay xóa, đoạn nào hay gộp, thoại nào bị sửa, cảnh nào được khen.
+- Không học theo lỗi nhất thời. Một lần tác giả viết câu ngắn không thành quy tắc toàn sách.
+
+## Khử mùi AI
+
+### Quy trình bắt buộc
+
+1. Viết xong chương, chạy postflight và checker của repo.
+2. Nếu có review/fail, sao lưu bản gốc vào thư mục làm việc của sách.
+3. Sửa ngữ nghĩa từng chỗ: nhịp đoạn, văn dịch, lặp cụm, cảm xúc công thức, thoại một giọng.
+4. Quét lại tối đa ba vòng. Advisory xét theo ngữ cảnh, không sửa máy móc nếu nhịp có chủ ý.
+5. Chỉ commit tracking khi blocking và review đã xử lý, hoặc tác giả nói rõ chỉ kiểm tra.
+
+### Nhóm lỗi ưu tiên
+
+- Đoạn vụn kiểu điện tín, câu ngắn đều nhau.
+- Phủ định song song, liệt kê ba ý công thức, mở đầu đoạn lặp mẫu.
+- Văn dịch, danh từ hóa, bị/được lạm dụng.
+- Cảm xúc dán nhãn, phản ứng đám đông công thức.
+- Lặp cụm mô tả nhân vật, cảnh nóng, chiến đấu, tu luyện xuyên chương.
+- Thoại giải thích bối cảnh, nhân vật nói điều cả hai đều biết.
+- Kết chương chỉ hù dọa chung chung, không có thông tin/lựa chọn/hậu quả mới.
+
+### Đo chất lượng
+
+- Không tự chấm điểm văn phong bằng thang tự đặt.
+- Báo số đo thật: số từ, số đoạn ngắn, số cảnh báo, cụm lặp, chỗ đã sửa.
+- So với chương mẫu đã duyệt: nhịp đoạn, độ dài câu, mật độ thoại, mật độ Hán-Việt.
+- Tác giả là người chốt giọng; script chỉ giúp tìm chỗ đáng rà.
