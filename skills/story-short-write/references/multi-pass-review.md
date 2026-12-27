@@ -34,3 +34,9 @@ Reviewer nên khác lượt viết: subagent độc lập hoặc LLM khác. Ngư
 1. **World-State JSON (Hard Ledger)**: mỗi sách có `theo-doi/world-state.json` xuất từ canon DB gồm `current_day`, `inventory_locations` (đồ nào ở đâu, bị cấm gì), `economy_table` (giá/lương), `event_flags` (sổ nào đã cháy, ai đã chết, biên bản nào đang lưu), nhân vật và tuyến mở. Writer phải đọc file này trước khi viết, reviewer canon đối chiếu chương với file này, không dựa vào tóm tắt văn bản.
 2. **Logic Critic chuyên trách**: lượt rà riêng chỉ soi trình tự thời gian trong cảnh, vị trí đồ vật/nhân vật trong không gian, lệnh cấm vừa thiết lập có bị vi phạm không, và dấu hiệu lặp cấu trúc với hai chương gần nhất.
 3. **Mở khóa cấu trúc chương**: sự kiện lớn được kéo dài qua hai chương thay vì ép kết thúc gọn trong một chương; cấm đoạn tổng kết mục tiêu và dự đoán kẻ địch ở hai chương liên tiếp; độ dài chương linh hoạt theo cảnh, không nén cảnh cao trào thành kể tóm tắt.
+
+## Cổng code trước reviewer (bắt buộc từ 2026-12-28)
+1. Writer xuất kèm nháp một file `ledger-chuong-NNN.json` gồm periods thu chi, monthly_wages, debt, scenes (place/time/season/holding từng cảnh). Không có bảng số thì chương có số liệu tiền bạc không được đưa reviewer.
+2. Chạy `scripts/ledger_validator.py` trên file JSON: BLOCK thì sửa nháp trước khi review, WARN phải xử lý hoặc ghi lý do giữ nguyên.
+3. Scene-Transition Check đọc mảng scenes: mùa vụ, thời gian, đồ vật trên tay giữa hai cảnh liên tiếp phải khớp; chi tiết vật lý trong văn phải có mốc hành động trong scenes.
+4. Code lo số liệu và trạng thái cứng, reviewer LLM lo động cơ, nhân quả mềm, văn phong. Không dùng Lean/formal proof trừ khi hệ thống luật truyện phức tạp tới mức cần chứng minh invariant.
