@@ -176,3 +176,4 @@ Quy tắc: thuật ngữ mới phải được hiểu qua hành động/hệ qu�
 - **Đạo cụ không dịch chuyển**: tiền, vật chứng, vũ khí xuất hiện trong cảnh phải có mốc mang theo, sai người lấy, hoặc đã ở sẵn vị trí đó từ cảnh trước.
 - **Không lặp beat liền kề**: hai đoạn liên tiếp không lặp cùng khung hành động như ghi sổ, nhìn trăng, tự nhủ kế hoạch; kết chương không tự giải đáp phương án đối phó ngay câu cuối, dừng ở câu hỏi hoặc biến cố.
 - **Tiêu đề khớp trọng tâm chương** và mỗi sách khai danh sách tên, địa danh riêng trong thiết lập, tránh rút lại kho tên mặc định của dự án trước.
+- **Ngân sách từ theo cảnh trước khi viết**: nháp hụt độ dài lặp lại là lỗi quy trình, không phải lỗi văn. Trước khi viết, dàn ý chương phải chia ngân sách từ cho từng cảnh cộng đủ mục tiêu cộng mười phần trăm dự phòng, mỗi cảnh ghi một hành động và một hệ quả; viết xong đếm từ ngay, hụt trên mười phần trăm thì bổ sung cảnh đời sống hoặc hệ quả trước khi đưa reviewer, không chờ reviewer bắt độ dài.
