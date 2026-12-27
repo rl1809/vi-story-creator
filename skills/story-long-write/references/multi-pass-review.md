@@ -28,3 +28,9 @@ Reviewer nên khác lượt viết: subagent độc lập hoặc LLM khác. Ngư
 
 - `canon-continuity` phải kiểm tra lệnh cấm/quy củ vừa thiết lập trong chương có bị chính chương vi phạm ở đoạn sau không, và vị trí vật phẩm trong không gian cảnh có nhất quán khi nhân vật di chuyển giữa các phòng/sân không.
 - `logic-causality` phải kiểm tra hành vi nhân vật có trái lệnh cấp trên vừa nhận mà không có lý do viết rõ không.
+
+## Ba lớp bổ trợ sau đánh giá xuyên 11 chương
+
+1. **World-State JSON (Hard Ledger)**: mỗi sách có `theo-doi/world-state.json` xuất từ canon DB gồm `current_day`, `inventory_locations` (đồ nào ở đâu, bị cấm gì), `economy_table` (giá/lương), `event_flags` (sổ nào đã cháy, ai đã chết, biên bản nào đang lưu), nhân vật và tuyến mở. Writer phải đọc file này trước khi viết, reviewer canon đối chiếu chương với file này, không dựa vào tóm tắt văn bản.
+2. **Logic Critic chuyên trách**: lượt rà riêng chỉ soi trình tự thời gian trong cảnh, vị trí đồ vật/nhân vật trong không gian, lệnh cấm vừa thiết lập có bị vi phạm không, và dấu hiệu lặp cấu trúc với hai chương gần nhất.
+3. **Mở khóa cấu trúc chương**: sự kiện lớn được kéo dài qua hai chương thay vì ép kết thúc gọn trong một chương; cấm đoạn tổng kết mục tiêu và dự đoán kẻ địch ở hai chương liên tiếp; độ dài chương linh hoạt theo cảnh, không nén cảnh cao trào thành kể tóm tắt.
