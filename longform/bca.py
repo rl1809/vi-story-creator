@@ -134,7 +134,8 @@ def assemble_context_pack(
         if rel_rows:
             l2_parts.append("### Active Relations")
             for r in rel_rows:
-                l2_parts.append(f"- `{r['src_id']}` —[{r['rel_type']} w={r['weight']}]→ `{r['dst_id']}` (from ch.{r['valid_from_ch']})")
+                note = f" — {r['note']}" if r["note"] else ""
+                l2_parts.append(f"- `{r['src_id']}` —[{r['rel_type']} w={r['weight']}]→ `{r['dst_id']}` (from ch.{r['valid_from_ch']}){note}")
         kn_rows = db.execute(
             f"""SELECT k.char_id, k.fact_id, k.certainty, f.text FROM knowledge k
                 JOIN facts f ON f.fact_id = k.fact_id

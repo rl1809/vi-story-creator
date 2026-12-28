@@ -56,6 +56,12 @@ def finalize(db, path, packet):
     for event in events:
         require(event.get("chapter") == n and event["event_type"] != "chapter_pacing", "invalid event chapter or pacing")
         craft.fields(event, "evidence_quote")
+        payload = event.get("payload", {})
+        if event["event_type"] in ("fact_assert", "secret_register", "commitment_add"):
+            fallback = "commitment" if event["event_type"] == "commitment_add" else "fact"
+            craft.fields(payload, "text" if payload.get("text") else fallback)
+        if event["event_type"] == "relation_change":
+            craft.fields(event, "subject_id object_id")
         quote = " ".join(event["evidence_quote"].split())
         require(len(quote.split()) >= 4 and quote in " ".join(text.split()), f"missing event evidence: {quote}")
         before = db.total_changes
@@ -119,4 +125,7 @@ def audit(db, directory: Path, count):
         warnings.append("Identical reader scores throughout. Re-read the weakest chapter independently.")
     pending = [dict(r) for r in craft.outstanding(db, count+1)]
     warnings.extend(f"Overdue: {r['seed']}" for r in pending if r["due"] <= count)
+    unresolved = db.execute("""SELECT commitment_id, due_ch FROM pending_commitments
+                               WHERE status='open' AND due_ch <= ? ORDER BY due_ch""", (count,))
+    warnings.extend(f"Check open commitment due ch.{r['due_ch']}: {r['commitment_id']}" for r in unresolved)
     return {"chapters": trail, "pending": pending, "warnings": warnings}

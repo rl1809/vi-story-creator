@@ -316,6 +316,16 @@ def _apply_event_to_projections(db: sqlite3.Connection, row: sqlite3.Row) -> Non
     eid = row["event_id"]
     data = json.loads(row["payload_json"] or "{}")
 
+    # Early Muse packets used these field names. Preserve original events on replay.
+    if etype in ("fact_assert", "secret_register") and not data.get("text"):
+        data["text"] = data.get("fact")
+    if etype == "relation_change" and not data.get("note"):
+        data["note"] = data.get("change")
+    if etype == "commitment_add":
+        data["text"] = data.get("text") or data.get("commitment")
+        if data.get("due") and not data.get("due_ch") and not data.get("due_day"):
+            data["text"] = f"{data.get('text') or subj} (hạn: {data['due']})"
+
     if etype == "char_register":
         _ensure_entity(db, subj, "character", ch, str(data.get("name") or subj), story_day=sday)
         aliases = data.get("aliases") or []

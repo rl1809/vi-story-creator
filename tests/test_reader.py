@@ -79,6 +79,21 @@ class Review(unittest.TestCase):
             db.execute("DELETE FROM chapter_pacing")
         self.call("audit-book", None, "--count", "1", fail=True)
 
+    def test_muse_payload_aliases_survive_replay(self):
+        def add_events(data):
+            event = data["events"][0]
+            for kind, value in (("fact_assert", {"fact": "Dữ kiện cũ"}),
+                                ("relation_change", {"change": "Từ chối ký hợp đồng"}),
+                                ("commitment_add", {"commitment": "Trả nhà", "due_ch": 1})):
+                data["events"].append(dict(event, event_type=kind, object_id="mẹ", payload=value))
+        self.submit(1, add_events)
+        with open_story_db(self.db) as db:
+            self.assertEqual(db.execute("SELECT text FROM facts").fetchone()[0], "Dữ kiện cũ")
+            ctx = assemble_context_pack(db, chapter=2, active_chars=["mc"])["markdown"]
+            self.assertIn("Từ chối ký hợp đồng", ctx)
+            self.assertIn("Trả nhà", ctx)
+        self.assertIn("commitment", str(self.call("audit-book", None, "--count", "1")["warnings"]))
+
     def test_serial_and_hash(self):
         path = self.submit(1)
         with open_story_db(self.db) as db:
