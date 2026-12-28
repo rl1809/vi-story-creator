@@ -53,6 +53,40 @@ ANCIENT_ANACHRONISMS = (
     "máy bay",
 )
 
+OFFICE_REGISTER_TERMS = (
+    "kế hoạch",
+    "phân công",
+    "thông tin",
+    "hiệu quả",
+    "kiểm soát",
+    "tài nguyên",
+    "mục tiêu",
+    "ổn định",
+    "quy trình",
+    "logic",
+)
+
+META_TEXT_PATTERNS = (
+    ("fourth_wall_ch", re.compile(r"\b(?:mốc\s+)?ch\.\s*\d+\b", re.IGNORECASE | re.UNICODE)),
+    ("edit_artifact", re.compile(r"(?:như đã kể|đã kể ở trên|đã viết ở trên|như đã nói ở chương|ở chương trước|ở chương sau)", re.IGNORECASE | re.UNICODE)),
+    ("chapter_ref", re.compile(r"\bchương\s+\d+\b", re.IGNORECASE | re.UNICODE)),
+)
+
+REDUPLICATIVE_ALLOW = frozenset({
+    "dần", "chậm", "từng", "ngày", "đều", "nhẹ", "từ", "khàn", "đau", "sâu", "xa", "lâu",
+    "rào", "ầm", "cộc", "rắc", "keng", "khà", "hề", "hì", "lầm", "lẩm", "chầm", "mờ",
+    "nhỏ", "đỏ", "đêm", "người", "nơi", "lớp", "đôi", "vài", "hay", "cũng", "đợi", "chờ",
+    "lòng", "tay", "tê", "nói", "đi", "run", "lên", "đứng", "để", "tối", "trắng", "lạnh",
+    "nóng", "cao", "đầy", "toàn", "càng", "rõ", "sắp", "mãi", "đúng", "quá", "thẳng", "gần",
+    "mới", "tự", "nhiều", "ít", "không", "có", "một", "hai", "ba", "bốn", "năm", "sáu",
+    "hơn", "lại", "đang", "nhanh", "khẽ", "sớm", "muộn", "trước", "sau", "trên", "dưới",
+    "trong", "ngoài", "vòng", "lúc", "chằm", "cười", "lục", "bập", "sầm", "buốt", "thình",
+    "vù", "ào", "hùm", "gật", "lắc", "tạch", "vun", "lách", "lộp",
+})
+
+STUTTER_RE = re.compile(r"\b([a-zA-ZÀ-ỹ]+)\s+\1\b", re.IGNORECASE | re.UNICODE)
+MID_SENTENCE_CAP_RE = re.compile(r",\s+(?:Hắn|Nàng|Ông|Lão|Cậu|Cô|Y)\b", re.UNICODE)
+
 
 def _moving_avg_ttr(words: list[str], window: int = 100) -> float:
     if not words:
@@ -150,6 +184,7 @@ def analyze_chapter_prose(
 
     modern_narration_pronouns = 0
     anachronisms: dict[str, int] = {}
+    office_terms: dict[str, int] = {}
     if ancient:
         narration = DIALOGUE_RE.sub(" ", raw)
         modern_narration_pronouns = len(MODERN_NARRATION_PRONOUN_RE.findall(narration))
@@ -163,6 +198,41 @@ def analyze_chapter_prose(
         if anachronisms:
             penalty += min(10.0, sum(anachronisms.values()) * 3.0)
             flags.append("ANACHRONISM")
+        for term in OFFICE_REGISTER_TERMS:
+            cnt = len(re.findall(r"(?<!\w)" + re.escape(term) + r"(?!\w)", low_raw, re.UNICODE))
+            if cnt:
+                office_terms[term] = cnt
+        if office_terms:
+            flags.append("OFFICE_REGISTER")
+
+    # Meta-text / 4th-wall leaks (exclude markdown title line `# Chương N`)
+    body_lines = raw.splitlines()
+    if body_lines and re.match(r"^\s*#\s*chương\s+\d+", body_lines[0], re.IGNORECASE):
+        body_no_title = "\n".join(body_lines[1:])
+    else:
+        body_no_title = raw
+    meta_text_hits: list[str] = []
+    for label, pat in META_TEXT_PATTERNS:
+        for m in pat.finditer(body_no_title):
+            meta_text_hits.append(f"{label}:{m.group(0)}")
+    if meta_text_hits:
+        penalty += min(25.0, len(meta_text_hits) * 10.0)
+        flags.append("META_TEXT")
+
+    # Adjacent word stutter typos (excluding Vietnamese reduplicatives)
+    stutter_typos: list[str] = []
+    for m in STUTTER_RE.finditer(body_no_title):
+        w = m.group(1).lower()
+        if w not in REDUPLICATIVE_ALLOW and len(w) >= 2:
+            stutter_typos.append(m.group(0))
+    if stutter_typos:
+        penalty += min(10.0, len(stutter_typos) * 2.0)
+        flags.append("STUTTER_TYPO")
+
+    # Mid-sentence capitalized pronouns (e.g. `, Nàng ghi`)
+    mid_sentence_caps = [m.group(0) for m in MID_SENTENCE_CAP_RE.finditer(body_no_title)]
+    if mid_sentence_caps:
+        flags.append("MID_SENTENCE_CAP")
 
     return {
         "word_count": word_count,
@@ -173,11 +243,42 @@ def analyze_chapter_prose(
         "avg_paragraph_words": round(avg_para_words, 1),
         "modern_narration_pronouns": modern_narration_pronouns,
         "anachronisms": anachronisms,
+        "office_terms": office_terms,
+        "meta_text_hits": meta_text_hits,
+        "stutter_typos": stutter_typos,
+        "mid_sentence_caps": mid_sentence_caps,
         "slop_hits": slop_hits,
         "top_repeated_4grams": top_4g,
         "slop_score": round(min(100.0, penalty), 1),
         "flags": flags,
     }
+
+
+def find_habit_ticks(
+    chapters: dict[int, str],
+    *,
+    phrases: tuple[str, ...] = (
+        "gõ nhịp", "cười hiền", "nheo mắt", "tiền trao cháo múc",
+        "nửa chiếc bánh", "khóe môi cong", "lạnh buốt", "nóng rát",
+    ),
+    min_total: int = 8,
+    min_chapters: int = 3,
+) -> list[dict]:
+    """Detect overused signature ticks/props/catchphrases across a cluster of chapters."""
+    hits = []
+    for ph in phrases:
+        low_ph = ph.lower()
+        total = 0
+        chs = []
+        for ch_num, raw in sorted(chapters.items()):
+            cnt = str(raw or "").lower().count(low_ph)
+            if cnt:
+                total += cnt
+                chs.append(int(ch_num))
+        if total >= min_total and len(chs) >= min_chapters:
+            hits.append({"phrase": ph, "total": total, "chapters": chs})
+    hits.sort(key=lambda x: (-x["total"], x["phrase"]))
+    return hits
 
 
 def find_cross_chapter_repeats(

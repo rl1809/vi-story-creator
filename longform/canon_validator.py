@@ -28,6 +28,16 @@ VALID_CONFLICT_TYPES = (
 )
 REQUIRED_CRAFT_SCORES = ("pacing", "prose", "continuity", "voice", "hook", "payoff_balance")
 
+LOGIC_AUDIT_KEYS = (
+    "villain_iq",
+    "npc_handouts",
+    "scene_physics",
+    "system_rules",
+    "economy_sanity",
+    "knowledge_pacing",
+    "motif_freshness",
+)
+
 ARC_OUTLINE_SECTIONS = (
     ("goal", r"mục tiêu|muc tieu", "Mục tiêu chính của Arc"),
     ("antagonist", r"phản diện|phan dien|đối thủ", "Phản diện / đối thủ có động cơ thật"),
@@ -309,7 +319,12 @@ def pacing_report(db: sqlite3.Connection) -> dict:
     }
 
 
-def validate_critic_report(report: dict, *, strict_craft: bool = False) -> dict:
+def validate_critic_report(
+    report: dict,
+    *,
+    strict_craft: bool = False,
+    require_logic_audit: bool = False,
+) -> dict:
     """Validate structured `critic_report.json` — forbids empty/rubber-stamp PASS."""
     errors = []
     if not isinstance(report, dict):
@@ -328,6 +343,24 @@ def validate_critic_report(report: dict, *, strict_craft: bool = False) -> dict:
             missing_scores = [k for k in REQUIRED_CRAFT_SCORES if k not in scores]
             if missing_scores:
                 errors.append(f"strict craft mode requires scores: {', '.join(missing_scores)}")
+    if require_logic_audit or ("logic_audit" in report):
+        la = report.get("logic_audit")
+        if not isinstance(la, dict):
+            errors.append("logic_audit must be an object covering 7 adversarial checks")
+        else:
+            missing_la = [k for k in LOGIC_AUDIT_KEYS if k not in la]
+            if missing_la:
+                errors.append(f"logic_audit missing checks: {', '.join(missing_la)}")
+            for k in LOGIC_AUDIT_KEYS:
+                if k not in la:
+                    continue
+                entry = la[k]
+                if not isinstance(entry, dict) or not isinstance(entry.get("ok"), bool):
+                    errors.append(f"logic_audit.{k} must be {{'ok': bool, 'note': str}}")
+                elif not str(entry.get("note") or "").strip():
+                    errors.append(f"logic_audit.{k}.note must give concrete evidence")
+                elif report.get("pass") is True and entry["ok"] is False:
+                    errors.append(f"cannot mark pass=true while logic_audit.{k}.ok is false")
     issues = report.get("issues")
     if not isinstance(issues, list):
         errors.append("issues must be a list")

@@ -1,6 +1,7 @@
 """Longform 2,000-chapter engine for vi-story-creator."""
 from .bca import assemble_context_pack, est_tokens, pending_rollup_ranges
 from .canon_validator import (
+    LOGIC_AUDIT_KEYS,
     REQUIRED_CRAFT_SCORES,
     VALID_CONFLICT_TYPES,
     pacing_report,
@@ -20,9 +21,14 @@ from .story_db import (
     search_summaries,
     upsert_summary,
 )
-from .style_metrics import analyze_chapter_prose, find_cross_chapter_repeats
+from .style_metrics import (
+    analyze_chapter_prose,
+    find_cross_chapter_repeats,
+    find_habit_ticks,
+)
 
 __all__ = [
+    "LOGIC_AUDIT_KEYS",
     "REQUIRED_CRAFT_SCORES",
     "VALID_CONFLICT_TYPES",
     "VALID_EVENT_TYPES",
@@ -32,6 +38,7 @@ __all__ = [
     "est_tokens",
     "export_world_state_snapshot",
     "find_cross_chapter_repeats",
+    "find_habit_ticks",
     "init_db",
     "migrate_from_world_state_json",
     "open_story_db",

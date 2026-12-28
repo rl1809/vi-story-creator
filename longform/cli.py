@@ -23,7 +23,11 @@ from .story_db import (
     rebuild_projections,
     upsert_summary,
 )
-from .style_metrics import analyze_chapter_prose, find_cross_chapter_repeats
+from .style_metrics import (
+    analyze_chapter_prose,
+    find_cross_chapter_repeats,
+    find_habit_ticks,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -34,6 +38,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_init.add_argument("db")
     p_init.add_argument("--title", default="")
     p_init.add_argument("--genre", default="")
+    p_init.add_argument("--economy-scale", default="", help="Currency scale anchor injected into L0 context")
 
     p_mig = sub.add_parser("migrate-from-json")
     p_mig.add_argument("db")
@@ -66,7 +71,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_sm = sub.add_parser("style-check")
     p_sm.add_argument("chapter_md")
-    p_sm.add_argument("--ancient", action="store_true", help="Flag modern narration pronouns ('anh', etc.)")
+    p_sm.add_argument("--ancient", action="store_true", help="Flag modern narration pronouns, anachronisms & office terms")
+    p_sm.add_argument("--strict", action="store_true", help="Exit 2 on META_TEXT, ANACHRONISM, or STUTTER_TYPO")
 
     p_xr = sub.add_parser("cross-repeats")
     p_xr.add_argument("chapters_dir")
@@ -74,11 +80,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_xr.add_argument("--min-chapters", type=int, default=3)
     p_xr.add_argument("--limit", type=int, default=20)
 
+    p_ht = sub.add_parser("habit-report")
+    p_ht.add_argument("chapters_dir")
+    p_ht.add_argument("--min-total", type=int, default=8)
+
     p_cr = sub.add_parser("critic-save")
     p_cr.add_argument("db")
     p_cr.add_argument("critic_json")
     p_cr.add_argument("--chapter-md", default="")
     p_cr.add_argument("--strict-craft", action="store_true", help="Require 6 scores including hook & payoff_balance")
+    p_cr.add_argument("--require-logic-audit", action="store_true", help="Require 7-question adversarial logic_audit")
 
     p_arc = sub.add_parser("check-arc")
     p_arc.add_argument("arc_md")
@@ -110,6 +121,8 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "style-check":
         res = analyze_chapter_prose(Path(a.chapter_md).read_text(encoding="utf-8"), ancient=a.ancient)
         print(json.dumps(res, ensure_ascii=False, indent=2))
+        if a.strict and any(f in res["flags"] for f in ("META_TEXT", "ANACHRONISM", "STUTTER_TYPO")):
+            return 2
         return 0
     if a.cmd == "cross-repeats":
         import re
@@ -123,9 +136,23 @@ def main(argv: list[str] | None = None) -> int:
         hits = find_cross_chapter_repeats(chapters, n=a.n, min_chapters=a.min_chapters, limit=a.limit)
         print(json.dumps({"ok": not hits, "chapters_scanned": len(chapters), "repeats": hits}, ensure_ascii=False, indent=2))
         return 3 if hits else 0
+    if a.cmd == "habit-report":
+        import re
+
+        cdir = Path(a.chapters_dir)
+        chapters = {}
+        for fp in sorted(cdir.glob("chuong-*.md")):
+            m = re.search(r"(\d+)", fp.stem)
+            if m:
+                chapters[int(m.group(1))] = fp.read_text(encoding="utf-8")
+        hits = find_habit_ticks(chapters, min_total=a.min_total)
+        print(json.dumps({"ok": not hits, "chapters_scanned": len(chapters), "ticks": hits}, ensure_ascii=False, indent=2))
+        return 3 if hits else 0
     if a.cmd == "init":
         with open_story_db(a.db) as db:
             init_db(db, title=a.title, genre=a.genre)
+            if a.economy_scale.strip():
+                db.execute("INSERT OR REPLACE INTO meta(key, value) VALUES('economy_scale', ?)", (a.economy_scale.strip(),))
         print(json.dumps({"ok": True, "db": a.db}, ensure_ascii=False))
         return 0
     if a.cmd == "migrate-from-json":
@@ -186,7 +213,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if a.cmd == "critic-save":
         report = json.loads(Path(a.critic_json).read_text(encoding="utf-8"))
-        chk = validate_critic_report(report, strict_craft=a.strict_craft)
+        chk = validate_critic_report(
+            report,
+            strict_craft=a.strict_craft,
+            require_logic_audit=a.require_logic_audit,
+        )
         if not chk["ok"]:
             print(json.dumps({"ok": False, **chk}, ensure_ascii=False, indent=2))
             return 2

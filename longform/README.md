@@ -15,9 +15,10 @@ python3 -m longform.cli migrate-from-json story.sqlite3 theo-doi/world-state.jso
 python3 -m longform.cli check-arc dan-y/dan-y-arc-1.md
 python3 -m longform.cli check-canon story.sqlite3 plan.json
 python3 -m longform.cli context-pack story.sqlite3 --chapter 31 --chars luc-tram-chu --recall "So Gia Pha"
-python3 -m longform.cli style-check chuong-031.md --ancient
+python3 -m longform.cli style-check chuong-031.md --ancient --strict
 python3 -m longform.cli cross-repeats chuong/
-python3 -m longform.cli critic-save story.sqlite3 critic-031.json --chapter-md chuong-031.md --strict-craft
+python3 -m longform.cli habit-report chuong/
+python3 -m longform.cli critic-save story.sqlite3 critic-031.json --chapter-md chuong-031.md --strict-craft --require-logic-audit
 python3 -m longform.cli pacing-report story.sqlite3
 python3 -m longform.cli emit-events story.sqlite3 --file delta-031.json
 python3 -m longform.cli rollups-pending story.sqlite3 --latest-chapter 30
@@ -28,6 +29,8 @@ python3 -m longform.cli export-snapshot story.sqlite3 --out theo-doi/world-state
 - **70/30 Genre Rule**: max ~30% `ledger` / bookkeeping scenes; >=70% cultivation, alchemy, mystery, combat, survival, exploration, or high-stakes social play.
 - **Anti-monotony gate**: emit `chapter_pacing` (`conflict_type`, `is_payoff`, `uses_golden_finger`) every chapter. `check-canon` blocks **`LEDGER_MONOTONY`** (`>=2` consecutive `ledger` chapters before another `ledger`), warns on `>=3` consecutive same non-ledger conflict, warns **`MISSING_CLUSTER_PAYOFF`** if 0 payoffs per 10 chapters, and warns **`FROZEN_GOLDEN_FINGER`** if golden finger goes unused for 10 chapters.
 - **6-field Arc Outline (`check-arc`)**: every `dan-y-arc-*.md` (>=80 words) must specify `Mục tiêu`, `Phản diện`, `Bàn tay vàng`, `Cảnh giới`, `Bản đồ`, and `Payoff` / `Cao trào`.
-- **Ancient checks (`style-check --ancient`)**: flags modern narration pronouns (`anh`/`cô ấy`...) outside quotes and modern anachronisms (`dầu máy`, `ô tô`, `xi măng`...).
-- **Strict 6-score Critic (`--strict-craft`)**: `pacing`, `prose`, `continuity`, `voice`, **`hook`**, and **`payoff_balance`** (1–5) + verbatim `quote` + actionable `fix_hint` (rationalizing flaws like `"chấp nhận được"` / `"giữ được vì"` is rejected unless `severity: "note"`).
+- **Ancient & quality checks (`style-check --ancient --strict`)**: flags modern narration pronouns (`anh`/`cô ấy`...), anachronisms (`dầu máy`, `ô tô`, `xi măng`...), office register (`kế hoạch`, `phân công`, `thông tin`...), **4th-wall/edit leaks (`META_TEXT`: `ch.25`, `như đã kể`, `chương 4` outside title)**, **adjacent stutters (`STUTTER_TYPO`: `lá lá`, `linh linh`, `ấu ấu`)**, and mid-sentence caps (`MID_SENTENCE_CAP`: `, Nàng`).
+- **Habit ticks (`habit-report`)**: catches overused props/catchphrases across chapters (e.g., `gõ nhịp`, `cười hiền`, `tiền trao cháo múc`, `nửa chiếc bánh`).
+- **Economy Scale (`--economy-scale`)**: anchored directly inside `context-pack` L0 (e.g. *đồng/bạc* for mundane meals vs *linh thạch* for cultivation trade). Emit `item_state: lost` whenever an item is dropped/lost in prose.
+- **Strict 6-score + 7-point Adversarial Reader Critic (`--strict-craft --require-logic-audit`)**: scores `pacing, prose, continuity, voice, hook, payoff_balance` + mandatory `logic_audit` (`villain_iq`, `npc_handouts`, `scene_physics`, `system_rules`, `economy_sanity`, `knowledge_pacing`, `motif_freshness`), each `{ok: bool, note: str}`. Any `ok: false` blocks `pass: true`.
 - Default **1–2 chapters per turn** (explicit opt-in for larger batches).

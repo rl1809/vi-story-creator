@@ -11,11 +11,13 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from longform import (
+    LOGIC_AUDIT_KEYS,
     analyze_chapter_prose,
     append_event,
     assemble_context_pack,
     export_world_state_snapshot,
     find_cross_chapter_repeats,
+    find_habit_ticks,
     init_db,
     migrate_from_world_state_json,
     open_story_db,
@@ -342,6 +344,59 @@ class TestLongformEngine(unittest.TestCase):
         m_ana = analyze_chapter_prose("Trong thùng có kẹp sắt dính dầu máy đen.", ancient=True)
         self.assertIn("ANACHRONISM", m_ana["flags"])
         self.assertEqual(m_ana["anachronisms"].get("dầu máy"), 1)
+
+    def test_meta_text_stutter_midcap_office_habits_and_logic_audit(self):
+        bad_ch = (
+            "# Chương 20: Tiêu đề\n\n"
+            "Cổ đạt mốc ch.25 theo kế hoạch, rồi đâm vào vai như đã kể.\n"
+            "Lá lá khô rơi trên linh linh khí, ấu ấu cổ rung mạnh, Nàng ghi sổ.\n"
+        )
+        res = analyze_chapter_prose(bad_ch, ancient=True)
+        for flag in ("META_TEXT", "STUTTER_TYPO", "MID_SENTENCE_CAP", "OFFICE_REGISTER"):
+            self.assertIn(flag, res["flags"])
+        self.assertIn("Lá lá", res["stutter_typos"])
+        self.assertIn("linh linh", res["stutter_typos"])
+        self.assertIn("ấu ấu", res["stutter_typos"])
+        self.assertIn(", Nàng", res["mid_sentence_caps"])
+        self.assertIn("kế hoạch", res["office_terms"])
+
+        ticks = find_habit_ticks(
+            {
+                1: "cổ gõ nhịp gõ nhịp gõ nhịp",
+                2: "lại gõ nhịp gõ nhịp gõ nhịp",
+                3: "vẫn gõ nhịp gõ nhịp",
+            },
+            min_total=8,
+            min_chapters=3,
+        )
+        self.assertEqual(ticks[0]["phrase"], "gõ nhịp")
+        self.assertEqual(ticks[0]["total"], 8)
+
+        # Missing logic_audit fails when require_logic_audit=True
+        base = {
+            "chapter": 1, "pass": True,
+            "scores": {"pacing": 4, "prose": 4, "continuity": 5, "voice": 4, "hook": 5, "payoff_balance": 4},
+            "issues": [{"quote": "abc", "fix_hint": "viết cụ thể hơn"}],
+            "model": "muse",
+        }
+        self.assertFalse(validate_critic_report(base, strict_craft=True, require_logic_audit=True)["ok"])
+
+        # One ok=False blocks pass=True
+        la_bad = {k: {"ok": True, "note": "đã đối chiếu cảnh"} for k in LOGIC_AUDIT_KEYS}
+        la_bad["villain_iq"] = {"ok": False, "note": "quản sự thấy ấn ký sáng mà bỏ qua"}
+        self.assertFalse(validate_critic_report({**base, "logic_audit": la_bad}, strict_craft=True, require_logic_audit=True)["ok"])
+
+        # All 7 ok=True with evidence passes
+        la_ok = {k: {"ok": True, "note": "đã kiểm tra khớp"} for k in LOGIC_AUDIT_KEYS}
+        self.assertTrue(validate_critic_report({**base, "logic_audit": la_ok}, strict_craft=True, require_logic_audit=True)["ok"])
+
+        # economy_scale appears inside BCA L0
+        dbp = self._mem_db()
+        with open_story_db(dbp) as db:
+            init_db(db, title="EconTest", genre="xianxia")
+            db.execute("INSERT OR REPLACE INTO meta(key, value) VALUES('economy_scale', '1 linh thạch = 100 đồng; cơm phàm dùng đồng')")
+            pack = assemble_context_pack(db, chapter=1)
+            self.assertIn("1 linh thạch = 100 đồng", pack["markdown"])
 
 
 if __name__ == "__main__":

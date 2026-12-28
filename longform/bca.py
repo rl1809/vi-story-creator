@@ -52,7 +52,9 @@ def assemble_context_pack(
     items = list(dict.fromkeys(active_items or []))
 
     # L0: Global Anchors (~1k tok cap)
-    l0 = f"## L0 · Global Anchors (ch.{ch})\n" + (global_anchors.strip() or "(use book style card & world rules)")
+    econ_row = db.execute("SELECT value FROM meta WHERE key='economy_scale'").fetchone()
+    econ_line = f"\n- Economy Scale: {econ_row['value']}" if econ_row and econ_row["value"].strip() else ""
+    l0 = f"## L0 · Global Anchors (ch.{ch})\n" + (global_anchors.strip() or "(use book style card & world rules)") + econ_line
     l0 = _trim_to_budget(l0, int(max_tokens * 0.14))
 
     # L1: Immediate History (last 3 chapters + tail of ch. N-1, ~3k tok cap)
