@@ -260,6 +260,8 @@ def find_habit_ticks(
     phrases: tuple[str, ...] = (
         "gõ nhịp", "cười hiền", "nheo mắt", "tiền trao cháo múc",
         "nửa chiếc bánh", "khóe môi cong", "lạnh buốt", "nóng rát",
+        "ghi nhớ rồi gạt đi", "ghi nhớ con số", "không đếm lại",
+        "tính một lần trong đầu",
     ),
     min_total: int = 8,
     min_chapters: int = 3,

@@ -59,7 +59,7 @@ def assemble_context_pack(
         l0_lines.append(f"- Economy Scale: {econ_row['value']}")
     if gloss_row and gloss_row["value"].strip():
         l0_lines.append(f"- Glossary & Pronoun Lock: {gloss_row['value']}")
-    l0_lines.append("- Style Rule: State prices only at transaction moments; never write mechanical balance check-offs.")
+    l0_lines.append("- Style Rule: State only the price paid/received in a transaction; leave running totals to SQLite unless the character faces a shortage.")
     l0 = _trim_to_budget("\n".join(l0_lines), int(max_tokens * 0.14))
 
     # L1: Immediate History (last 3 chapters + tail of ch. N-1, ~3k tok cap)
@@ -80,10 +80,15 @@ def assemble_context_pack(
 
     # L2: Targeted Subgraph (active chars, items, temporal relations, character knowledge, due threads, cooldowns)
     l2_parts = ["## L2 · Active World State (Targeted Subgraph)"]
+    max_day_row = db.execute("SELECT MAX(story_day) FROM events WHERE chapter < ? AND story_day IS NOT NULL", (ch,)).fetchone()
+    cur_day = max_day_row[0] if max_day_row else None
+    ent_cols = {r[1] for r in db.execute("PRAGMA table_info(entities)").fetchall()}
+    has_lsd = "last_seen_day" in ent_cols
     if chars:
         ph = ",".join("?" for _ in chars)
+        sel_cols = "id, name, status, realm, location, balance, voice_card_json, last_seen_ch" + (", last_seen_day" if has_lsd else "")
         c_rows = db.execute(
-            f"SELECT id, name, status, realm, location, balance, voice_card_json FROM entities WHERE id IN ({ph})",
+            f"SELECT {sel_cols} FROM entities WHERE id IN ({ph})",
             chars,
         ).fetchall()
         if c_rows:
@@ -93,6 +98,10 @@ def assemble_context_pack(
                 extras = []
                 if vc.get("pronoun"):
                     extras.append(f"pronoun={vc['pronoun']}")
+                if has_lsd and cur_day is not None and r["last_seen_day"] is not None:
+                    gap = cur_day - r["last_seen_day"]
+                    gap_s = f"{int(gap) if gap == int(gap) else round(gap, 1)}d ago" if gap >= 0 else "future"
+                    extras.append(f"last_seen=ch.{r['last_seen_ch']} ({gap_s})")
                 if vc.get("style"):
                     extras.append(f"voice: {vc['style']}")
                 vnote = (" | " + " | ".join(extras)) if extras else ""
@@ -131,6 +140,28 @@ def assemble_context_pack(
             l2_parts.append("### Active Items")
             for r in i_rows:
                 l2_parts.append(f"- {r['name']} (`{r['id']}`): status={r['status']}, owner=`{r['owner_id']}`, loc={r['location'] or '?'}")
+
+    # Remind writer about active stashed/important items & recently opened hooks so nothing drops between chapters
+    stashed_rows = db.execute(
+        """SELECT id, name, owner_id, location FROM entities
+           WHERE kind='item' AND status='active' AND location != ''
+           ORDER BY last_seen_ch DESC LIMIT 8""",
+    ).fetchall()
+    if stashed_rows:
+        l2_parts.append("### Tracked Active Items (Don't Forget Stashed Props)")
+        for r in stashed_rows:
+            l2_parts.append(f"- `{r['id']}` ({r['name']}) @ {r['location']} [owner=`{r['owner_id']}`]")
+
+    recent_hooks = db.execute(
+        """SELECT thread_id, title, introduced_ch FROM open_threads
+           WHERE status='open' AND introduced_ch < ? AND introduced_ch >= ?
+           ORDER BY introduced_ch DESC LIMIT 6""",
+        (ch, max(1, ch - 2)),
+    ).fetchall()
+    if recent_hooks:
+        l2_parts.append("### Unresolved Recent Hooks (Address or Explicitly Defer)")
+        for r in recent_hooks:
+            l2_parts.append(f"- `{r['thread_id']}` (from ch.{r['introduced_ch']}): {r['title']}")
 
     due_rows = db.execute(
         """SELECT thread_id, title, tier, introduced_ch, due_ch_max FROM open_threads

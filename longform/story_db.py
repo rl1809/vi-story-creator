@@ -74,7 +74,8 @@ SCHEMA_SQL = [
         voice_card_json TEXT NOT NULL DEFAULT '{}',
         meta_json TEXT NOT NULL DEFAULT '{}',
         first_ch INTEGER NOT NULL DEFAULT 0,
-        last_seen_ch INTEGER NOT NULL DEFAULT 0
+        last_seen_ch INTEGER NOT NULL DEFAULT 0,
+        last_seen_day REAL
     )""",
     """CREATE TABLE IF NOT EXISTS relations(
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -223,6 +224,10 @@ def open_story_db(db_path: str | Path, *, read_only: bool = False):
 def init_db(db: sqlite3.Connection, *, book_id: str = "", title: str = "", genre: str = "") -> None:
     for sql in SCHEMA_SQL:
         db.execute(sql)
+    # Safe additive migration for existing SQLite files created before `last_seen_day`
+    cols = {r[1] for r in db.execute("PRAGMA table_info(entities)").fetchall()}
+    if "last_seen_day" not in cols:
+        db.execute("ALTER TABLE entities ADD COLUMN last_seen_day REAL")
     now = time.time()
     for k, v in (
         ("schema_version", "1"),
@@ -267,22 +272,40 @@ def append_event(
     return eid
 
 
-def _ensure_entity(db: sqlite3.Connection, eid: str, kind: str, ch: int, name: str = "") -> None:
+def _ensure_entity(
+    db: sqlite3.Connection,
+    eid: str,
+    kind: str,
+    ch: int,
+    name: str = "",
+    story_day: float | None = None,
+) -> None:
     if not eid:
         return
+    sday = float(story_day) if story_day is not None else None
     db.execute(
-        """INSERT OR IGNORE INTO entities(id, kind, name, first_ch, last_seen_ch)
-           VALUES(?,?,?,?,?)""",
-        (eid, kind, name or eid, ch, ch),
+        """INSERT OR IGNORE INTO entities(id, kind, name, first_ch, last_seen_ch, last_seen_day)
+           VALUES(?,?,?,?,?,?)""",
+        (eid, kind, name or eid, ch, ch, sday),
     )
-    db.execute(
-        "UPDATE entities SET last_seen_ch = MAX(last_seen_ch, ?) WHERE id=?",
-        (ch, eid),
-    )
+    if sday is not None:
+        db.execute(
+            """UPDATE entities
+               SET last_seen_ch = MAX(last_seen_ch, ?),
+                   last_seen_day = CASE WHEN last_seen_day IS NULL OR ? > last_seen_day THEN ? ELSE last_seen_day END
+               WHERE id=?""",
+            (ch, sday, sday, eid),
+        )
+    else:
+        db.execute(
+            "UPDATE entities SET last_seen_ch = MAX(last_seen_ch, ?) WHERE id=?",
+            (ch, eid),
+        )
 
 
 def _apply_event_to_projections(db: sqlite3.Connection, row: sqlite3.Row) -> None:
     ch = int(row["chapter"])
+    sday = row["story_day"]
     etype = row["event_type"]
     subj = row["subject_id"]
     obj = row["object_id"]
@@ -290,7 +313,7 @@ def _apply_event_to_projections(db: sqlite3.Connection, row: sqlite3.Row) -> Non
     data = json.loads(row["payload_json"] or "{}")
 
     if etype == "char_register":
-        _ensure_entity(db, subj, "character", ch, str(data.get("name") or subj))
+        _ensure_entity(db, subj, "character", ch, str(data.get("name") or subj), story_day=sday)
         aliases = data.get("aliases") or []
         voice = data.get("voice_card") or {}
         meta = {k: v for k, v in data.items() if k not in ("name", "aliases", "voice_card", "status", "realm", "location", "balance")}
@@ -318,19 +341,19 @@ def _apply_event_to_projections(db: sqlite3.Connection, row: sqlite3.Row) -> Non
             ),
         )
     elif etype == "char_realm":
-        _ensure_entity(db, subj, "character", ch)
+        _ensure_entity(db, subj, "character", ch, story_day=sday)
         db.execute("UPDATE entities SET realm=? WHERE id=?", (str(data.get("realm") or obj), subj))
     elif etype == "char_status":
-        _ensure_entity(db, subj, "character", ch)
+        _ensure_entity(db, subj, "character", ch, story_day=sday)
         db.execute("UPDATE entities SET status=? WHERE id=?", (str(data.get("status") or obj), subj))
     elif etype == "char_move":
-        _ensure_entity(db, subj, "character", ch)
+        _ensure_entity(db, subj, "character", ch, story_day=sday)
         loc = str(data.get("location") or obj)
         if loc:
-            _ensure_entity(db, _slug(loc, "loc"), "location", ch, loc)
+            _ensure_entity(db, _slug(loc, "loc"), "location", ch, loc, story_day=sday)
         db.execute("UPDATE entities SET location=? WHERE id=?", (loc, subj))
     elif etype == "item_register":
-        _ensure_entity(db, subj, "item", ch, str(data.get("name") or subj))
+        _ensure_entity(db, subj, "item", ch, str(data.get("name") or subj), story_day=sday)
         owner = str(data.get("owner_id") or obj or "")
         st = str(data.get("status") or "active")
         loc = str(data.get("location") or "")
@@ -339,22 +362,22 @@ def _apply_event_to_projections(db: sqlite3.Connection, row: sqlite3.Row) -> Non
             (str(data.get("name") or ""), owner, st, loc, subj),
         )
     elif etype == "item_transfer":
-        _ensure_entity(db, subj, "item", ch)
+        _ensure_entity(db, subj, "item", ch, story_day=sday)
         new_owner = str(data.get("to") or obj)
         db.execute("UPDATE entities SET owner_id=?, status='active' WHERE id=?", (new_owner, subj))
     elif etype == "item_state":
-        _ensure_entity(db, subj, "item", ch)
+        _ensure_entity(db, subj, "item", ch, story_day=sday)
         db.execute(
             "UPDATE entities SET status=?, location=COALESCE(NULLIF(?, ''), location) WHERE id=?",
             (str(data.get("status") or obj), str(data.get("location") or ""), subj),
         )
     elif etype == "currency_delta":
-        _ensure_entity(db, subj, "character", ch)
+        _ensure_entity(db, subj, "character", ch, story_day=sday)
         delta = float(data.get("delta") or 0.0)
         db.execute("UPDATE entities SET balance = balance + ? WHERE id=?", (delta, subj))
     elif etype == "relation_change":
-        _ensure_entity(db, subj, "character", ch)
-        _ensure_entity(db, obj, "character", ch)
+        _ensure_entity(db, subj, "character", ch, story_day=sday)
+        _ensure_entity(db, obj, "character", ch, story_day=sday)
         rel_type = str(data.get("rel_type") or "neutral")
         weight = float(data.get("weight") or 0.0)
         note = str(data.get("note") or "")
@@ -375,7 +398,7 @@ def _apply_event_to_projections(db: sqlite3.Connection, row: sqlite3.Row) -> Non
             (fid, str(data.get("text") or ""), ch, str(data.get("category") or ("secret" if etype == "secret_register" else "general"))),
         )
     elif etype == "secret_revealed":
-        _ensure_entity(db, subj, "character", ch)
+        _ensure_entity(db, subj, "character", ch, story_day=sday)
         fid = str(obj or data.get("fact_id") or "")
         if fid:
             db.execute(

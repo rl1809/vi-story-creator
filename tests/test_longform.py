@@ -424,7 +424,7 @@ class TestLongformEngine(unittest.TestCase):
             self.assertIn("pronoun=ông ta", pack["markdown"])
             self.assertIn("bao-an-thit-kho", pack["markdown"])
             self.assertIn("nửa chiếc bánh", pack["markdown"])
-            self.assertIn("never write mechanical balance check-offs", pack["markdown"])
+            self.assertIn("leave running totals to SQLite", pack["markdown"])
 
             # Pre-draft beat_audit catches missing/false & warns on avoid_repeating phrase
             self.assertEqual(validate_beat_plan(db, {"chapter": 3})["exit_code"], 2)
@@ -438,6 +438,42 @@ class TestLongformEngine(unittest.TestCase):
             rebuild_projections(db)
             pack4 = assemble_context_pack(db, chapter=4)
             self.assertNotIn("bao-an-thit-kho", pack4["markdown"])
+
+    def test_last_seen_day_stashed_items_recent_hooks_and_checkoff_tics(self):
+        dbp = self._mem_db()
+        with open_story_db(dbp) as db:
+            init_db(db, title="ContinuityTest", genre="xianxia")
+            append_event(
+                db, chapter=2, story_day=2.0, event_type="char_register", subject_id="te-lao",
+                payload={"name": "Tề lão", "voice_card": {"pronoun": "lão"}},
+            )
+            append_event(
+                db, chapter=2, story_day=2.0, event_type="item_register", subject_id="dan-moc-doc",
+                payload={"name": "2 viên đan mộc độc", "owner_id": "so-hanh-chu", "location": "ống tre sau giàn phơi"},
+            )
+            append_event(
+                db, chapter=5, story_day=4.0, event_type="thread_open", subject_id="lenh-bai-chu-lieu",
+                payload={"title": "Lệnh bài gỗ chữ Liễu thu từ Hồ Tam", "tier": "arc"},
+            )
+            rebuild_projections(db)
+
+            pack = assemble_context_pack(db, chapter=6, active_chars=["te-lao"])
+            self.assertIn("last_seen=ch.2 (2d ago)", pack["markdown"])
+            self.assertIn("Tracked Active Items", pack["markdown"])
+            self.assertIn("ống tre sau giàn phơi", pack["markdown"])
+            self.assertIn("Unresolved Recent Hooks", pack["markdown"])
+            self.assertIn("lenh-bai-chu-lieu", pack["markdown"])
+
+        ticks = find_habit_ticks(
+            {
+                4: "hắn ghi nhớ rồi gạt đi, không đếm lại",
+                5: "hắn chỉ ghi nhớ rồi gạt đi",
+                6: "lại ghi nhớ rồi gạt đi lần nữa",
+            },
+            min_total=3,
+            min_chapters=3,
+        )
+        self.assertTrue(any(t["phrase"] == "ghi nhớ rồi gạt đi" and t["total"] == 3 for t in ticks))
 
 
 if __name__ == "__main__":
