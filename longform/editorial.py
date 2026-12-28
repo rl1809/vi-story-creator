@@ -45,6 +45,13 @@ def config(spec):
         fields(pair, 'older younger')
         require(pair['older'] != pair['younger'] and age_order(pair['older'], pair['younger'], people),
                 'invalid birth order')
+    require(isinstance(spec.get('reveal_cues', []), list), 'expected reveal_cues list')
+    for cue in spec.get('reveal_cues', []):
+        fields(cue, 'fact')
+        terms = cue.get('terms')
+        require(type(cue.get('from_ch')) is int and cue['from_ch'] > 0 and
+                isinstance(terms, list) and terms and all(isinstance(t, str) and t.strip() for t in terms),
+                'invalid reveal cue')
     states = spec.get('initial_state', {})
     require(isinstance(states, dict) and all(isinstance(k, str) and k.strip() and
             isinstance(v, str) and v.strip() for k, v in states.items()), 'invalid initial state')
@@ -220,6 +227,8 @@ def prose_flags(chapter, text, people):
             note("VERIFY_CALENDAR")
         if re.search(r"(?:[.”!?]\s+)(?:điều (?:ấy|đó) có nghĩa|hóa ra|lần đầu tiên|.{1,22} (?:hiểu ra|chợt hiểu|chợt nhận ra|bỗng hiểu))\b", line):
             note('TRY_CUT_COMMENT')
+        if re.search(r'không nhớ.{0,45}(?:lúc nào|khi nào)|(?:mang|cầm|nhặt|lấy|bỏ).{0,30}lúc nào không nhớ', line):
+            note('VERIFY_CUSTODY')
         if people and re.search(r'\b(?:anh|chị|em) (?:trai|gái)\b', line):
             note('VERIFY_KINSHIP')
         if re.search(r'\b(?:ông ấy|bà ấy|anh ấy|chị ấy)\b[^.?!]{1,120}\btuổi\b', line):
@@ -233,3 +242,17 @@ def prose_flags(chapter, text, people):
                     note('VERIFY_RELATIVE_AGE', actor=actor)
                     break
     return out
+
+
+def release_cues(spec, chapter, text):
+    """Check literal early mentions even if the writer omitted a knowledge event."""
+    hits = []
+    for cue in spec.get('reveal_cues', []):
+        if chapter >= cue['from_ch']:
+            continue
+        for line_no, raw in enumerate(text.splitlines(), 1):
+            line = ' '.join(raw.casefold().split())
+            if all(' '.join(term.casefold().split()) in line for term in cue['terms']):
+                hits.append(dict(code='EARLY_MENTION', chapter=chapter, line=line_no,
+                                 fact=cue['fact'], from_ch=cue['from_ch'], excerpt=raw[:320]))
+    return hits

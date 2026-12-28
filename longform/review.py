@@ -55,6 +55,7 @@ def finalize(db, path, packet):
     events = packet["events"]
     require(isinstance(events, list), "expected events list")
     findings = editorial.preflight(db, spec, packet, text, path.parent)
+    findings.extend(editorial.release_cues(spec, n, text))
     for event in events:
         require(event.get("chapter") == n and event["event_type"] != "chapter_pacing", "invalid event chapter or pacing")
         craft.fields(event, "evidence_quote")
@@ -105,6 +106,7 @@ def audit(db, directory: Path, count, *, lifespans=None):
         require(stamp == row["digest"], f"changed after review: {n}")
         packet = json.loads(row["packet"])
         chapters[n], packets[n] = text, packet
+        warnings.extend(editorial.release_cues(spec, n, text))
         reading.extend(editorial.prose_flags(n, text, lifespans if lifespans is not None else spec.get("lifespans", {})))
         if spec.get("editorial") or "editor" in packet:
             warnings.extend({"chapter": n, **w} for w in editorial.check_scene(spec, text, packet["editor"], world))

@@ -139,6 +139,15 @@ class Editing(unittest.TestCase):
                     self.assertFalse(result['pending'])
                     self.assertEqual(result['state']['trust'],'10')
 
+    def test_unreported_early_mention(self):
+        spec = dict(STRICT, reveal_cues=[dict(fact='letter',terms=['tờ thư','ông An'],from_ch=4)])
+        editorial.config(spec)
+        text = 'Đây là tờ  thư do Ông An ký.'
+        self.assertEqual(editorial.release_cues(spec,3,text)[0]['fact'],'letter')
+        self.assertFalse(editorial.release_cues(spec,4,text))
+        self.assertFalse(editorial.release_cues(spec,2,'Ông An đi rồi.'))
+        self.assertIn('VERIFY_CUSTODY', str(editorial.prose_flags(1,'Tôi cầm theo lúc nào không nhớ.',{})))
+
     def test_prose_and_chance(self):
         body = 'Mai họp rồi. Ông ấy gửi quà năm con mười lăm tuổi. Hóa ra là anh trai.'
         codes = {h['code'] for h in editorial.prose_flags(1,body,PEOPLE)}
