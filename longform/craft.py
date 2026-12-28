@@ -60,7 +60,7 @@ def outstanding(db, chapter):
         ORDER BY due, chapter""", (chapter, chapter)).fetchall()
 
 
-def guide(db, chapter, beat=None):
+def guide(db, chapter):
     spec = profile(db)
     if not spec:
         return []
@@ -72,10 +72,13 @@ def guide(db, chapter, beat=None):
     previous = history(db, chapter)
     if previous:
         last = previous[0]
-        lines.append("Dư âm: " + last["beat"]["emotion_out"] + " | " + last["critic"]["reader"]["next_question"])
+        reader = last["critic"]["reader"]
+        lines.append("Dư âm: " + last["beat"]["emotion_out"] + " | " + reader["next_question"])
+        lines.append("Hệ quả đã xảy ra: " + reader["consequence"])
+        lines.append("Đối lực đã làm gì: " + reader["resistance"] +
+                     " → họ biết thêm gì và bước tiếp theo có cần đổi không?")
+        lines.append("Điểm yếu chương trước cần lưu ý: " + reader["weak_spot"])
         lines.append("Đổi cách kết nếu đang lặp: " + ", ".join(p["beat"]["ending"] for p in previous))
-    if beat:
-        lines.append("Dự kiến: " + json.dumps({k: beat[k] for k in CRAFT_KEYS if k in beat}, ensure_ascii=False))
     return lines
 
 

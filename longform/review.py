@@ -103,8 +103,11 @@ def audit(db, directory: Path, count):
         if n - last_paid == spec["payoff_window"]:
             warnings.append(f"No recorded payoff through chapter {n} since {last_paid}")
         trail.append({"chapter": n, "words": len(text.split()), "emotion": [beat["emotion_in"], beat["emotion_out"]],
-                      "choice": beat["choice"], "response": beat["response"], "paid": row["paid"],
-                      "weak_spot": packet["critic"]["reader"]["weak_spot"]})
+                      "choice": beat["choice"], "consequence": reader["consequence"],
+                      "pressure_goal": beat["pressure_goal"], "response": beat["response"],
+                      "resistance": reader["resistance"], "paid": row["paid"],
+                      "promise_effect": reader["promise_effect"], "weak_spot": reader["weak_spot"],
+                      "next_question": reader["next_question"]})
         words = re.findall(r"\w+", text.lower())[-65:]
         for i in range(len(words)-6):
             phrase = " ".join(words[i:i+7])

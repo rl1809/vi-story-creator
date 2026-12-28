@@ -84,6 +84,8 @@ class Review(unittest.TestCase):
         with open_story_db(self.db) as db:
             ctx = assemble_context_pack(db, chapter=2)["markdown"]
             self.assertIn("Chữ ký", ctx)
+            for field in ("resistance", "weak_spot", "consequence"):
+                self.assertIn(packet(1)[0]["critic"]["reader"][field], ctx)
             self.assertNotIn("Last golden finger", ctx)
         self.submit(2, lambda d: d["beat"].update(paid="other"), True)
         self.submit(2)

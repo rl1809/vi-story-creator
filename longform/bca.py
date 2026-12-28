@@ -23,7 +23,8 @@ def _trim_to_budget(text: str, max_tokens: int) -> str:
     max_chars = int(max_tokens * CHARS_PER_TOKEN_EST)
     if len(text) <= max_chars:
         return text
-    return text[: max(0, max_chars - 20)].rstrip() + "\n… [truncated to budget]"
+    marker = "\n… [truncated to budget]"
+    return text[:max(0, max_chars - len(marker))].rstrip() + marker[:max_chars]
 
 
 def _summary_line(row: sqlite3.Row) -> str:
@@ -58,7 +59,7 @@ def assemble_context_pack(
     gloss_row = db.execute("SELECT value FROM meta WHERE key='glossary_lock'").fetchone()
     l0_lines = [f"## L0 · Global Anchors (ch.{ch})", global_anchors.strip() or "(use book style card & world rules)"]
     spec = craft.profile(db)
-    l0_lines.extend(craft.guide(db, ch, beat))
+    l0_lines.extend(craft.guide(db, ch))
     if uses_sang_van(db):
         l0_lines.append("- Sảng văn: Gieo sức ép cụ thể, để nhân vật tự xoay chuyển bằng lợi thế đã gieo. "
                         "Trong mỗi 3 chương nên có một thắng lợi nhìn thấy được. Cho thấy ai mất gì, "
@@ -85,6 +86,9 @@ def assemble_context_pack(
         l1_parts.append(f"\n### Tail of ch.{ch - 1}\n{prev_tail.strip()}")
     if beat_summary.strip():
         l1_parts.append(f"\n### Current Beat (ch.{ch})\n{beat_summary.strip()}")
+    if beat and spec:
+        l1_parts.append("response là hành động của phía tạo sức ép hoặc thay đổi của hoàn cảnh, tránh kể lại choice.")
+        l1_parts.append("Dự kiến: " + json.dumps({k: beat[k] for k in craft.CRAFT_KEYS if k in beat}, ensure_ascii=False))
     l1_parts.extend(_summary_line(r) for r in recent_rows)
     l1 = _trim_to_budget("\n".join(l1_parts), int(max_tokens * 0.36))
 
