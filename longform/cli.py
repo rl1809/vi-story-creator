@@ -11,6 +11,7 @@ from .canon_validator import (
     pacing_report,
     save_critic_report,
     validate_arc_outline,
+    validate_beat_plan,
     validate_chapter_plan,
     validate_critic_report,
 )
@@ -39,6 +40,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_init.add_argument("--title", default="")
     p_init.add_argument("--genre", default="")
     p_init.add_argument("--economy-scale", default="", help="Currency scale anchor injected into L0 context")
+    p_init.add_argument("--glossary-lock", default="", help="Static canon & character pronoun lock injected into L0")
+
+    p_ms = sub.add_parser("meta-set")
+    p_ms.add_argument("db")
+    p_ms.add_argument("key")
+    p_ms.add_argument("value")
+
+    p_cb = sub.add_parser("check-beat")
+    p_cb.add_argument("db")
+    p_cb.add_argument("plan_json")
 
     p_mig = sub.add_parser("migrate-from-json")
     p_mig.add_argument("db")
@@ -153,8 +164,22 @@ def main(argv: list[str] | None = None) -> int:
             init_db(db, title=a.title, genre=a.genre)
             if a.economy_scale.strip():
                 db.execute("INSERT OR REPLACE INTO meta(key, value) VALUES('economy_scale', ?)", (a.economy_scale.strip(),))
+            if a.glossary_lock.strip():
+                db.execute("INSERT OR REPLACE INTO meta(key, value) VALUES('glossary_lock', ?)", (a.glossary_lock.strip(),))
         print(json.dumps({"ok": True, "db": a.db}, ensure_ascii=False))
         return 0
+    if a.cmd == "meta-set":
+        with open_story_db(a.db) as db:
+            init_db(db)
+            db.execute("INSERT OR REPLACE INTO meta(key, value) VALUES(?, ?)", (a.key.strip(), a.value.strip()))
+        print(json.dumps({"ok": True, "key": a.key.strip()}, ensure_ascii=False))
+        return 0
+    if a.cmd == "check-beat":
+        plan = json.loads(Path(a.plan_json).read_text(encoding="utf-8"))
+        with open_story_db(a.db, read_only=True) as db:
+            res = validate_beat_plan(db, plan)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return int(res["exit_code"])
     if a.cmd == "migrate-from-json":
         ws = json.loads(Path(a.world_state_json).read_text(encoding="utf-8"))
         with open_story_db(a.db) as db:

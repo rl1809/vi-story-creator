@@ -53,9 +53,14 @@ def assemble_context_pack(
 
     # L0: Global Anchors (~1k tok cap)
     econ_row = db.execute("SELECT value FROM meta WHERE key='economy_scale'").fetchone()
-    econ_line = f"\n- Economy Scale: {econ_row['value']}" if econ_row and econ_row["value"].strip() else ""
-    l0 = f"## L0 · Global Anchors (ch.{ch})\n" + (global_anchors.strip() or "(use book style card & world rules)") + econ_line
-    l0 = _trim_to_budget(l0, int(max_tokens * 0.14))
+    gloss_row = db.execute("SELECT value FROM meta WHERE key='glossary_lock'").fetchone()
+    l0_lines = [f"## L0 · Global Anchors (ch.{ch})", global_anchors.strip() or "(use book style card & world rules)"]
+    if econ_row and econ_row["value"].strip():
+        l0_lines.append(f"- Economy Scale: {econ_row['value']}")
+    if gloss_row and gloss_row["value"].strip():
+        l0_lines.append(f"- Glossary & Pronoun Lock: {gloss_row['value']}")
+    l0_lines.append("- Style Rule: State prices only at transaction moments; never write mechanical balance check-offs.")
+    l0 = _trim_to_budget("\n".join(l0_lines), int(max_tokens * 0.14))
 
     # L1: Immediate History (last 3 chapters + tail of ch. N-1, ~3k tok cap)
     recent_rows = db.execute(
@@ -85,7 +90,12 @@ def assemble_context_pack(
             l2_parts.append("### Active Characters")
             for r in c_rows:
                 vc = json.loads(r["voice_card_json"] or "{}")
-                vnote = f" | voice: {vc.get('style', '')}" if vc.get("style") else ""
+                extras = []
+                if vc.get("pronoun"):
+                    extras.append(f"pronoun={vc['pronoun']}")
+                if vc.get("style"):
+                    extras.append(f"voice: {vc['style']}")
+                vnote = (" | " + " | ".join(extras)) if extras else ""
                 l2_parts.append(
                     f"- {r['name']} (`{r['id']}`): status={r['status']}, realm={r['realm'] or '?'}, loc={r['location'] or '?'}, bal={r['balance']}{vnote}"
                 )
@@ -152,6 +162,30 @@ def assemble_context_pack(
             l2_parts.append(f"- Endings banned (last {ending_cooldown_ch}ch): {', '.join(recent_ends)}")
         if recent_motifs:
             l2_parts.append(f"- Motifs on cooldown (last {motif_cooldown_ch}ch): {', '.join(recent_motifs)}")
+
+    has_cmt = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='pending_commitments'").fetchone()
+    if has_cmt:
+        cmts = db.execute(
+            """SELECT commitment_id, text, due_ch, amount_note FROM pending_commitments
+               WHERE status='open' ORDER BY COALESCE(due_ch, 999999), introduced_ch LIMIT 10""",
+        ).fetchall()
+        if cmts:
+            l2_parts.append("### Pending Commitments (Promises / Deferred Payments / Appointments)")
+            for r in cmts:
+                due = f"due ch.{r['due_ch']}" if r["due_ch"] is not None else "open"
+                amt = f" [{r['amount_note']}]" if r["amount_note"] else ""
+                l2_parts.append(f"- `{r['commitment_id']}` ({due}){amt}: {r['text']}")
+
+    has_ar = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='avoid_repeating'").fetchone()
+    if has_ar:
+        ars = db.execute(
+            """SELECT kind, phrase, expires_ch FROM avoid_repeating
+               WHERE chapter < ? AND expires_ch >= ? ORDER BY chapter DESC LIMIT 15""",
+            (ch, ch),
+        ).fetchall()
+        if ars:
+            items_s = ", ".join(f"{r['phrase']} ({r['kind']}, until ch.{r['expires_ch']})" for r in ars)
+            l2_parts.append(f"### Sliding-Window Avoid Repeating\n- {items_s}")
 
     has_pacing = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='chapter_pacing'").fetchone()
     if has_pacing:

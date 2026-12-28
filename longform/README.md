@@ -13,7 +13,9 @@ Stdlib-only Python engine (`sqlite3` + FTS5) backing `vi-story-creator` without 
 python3 -m longform.cli init story.sqlite3 --title "Ten Sach" --genre xianxia
 python3 -m longform.cli migrate-from-json story.sqlite3 theo-doi/world-state.json
 python3 -m longform.cli check-arc dan-y/dan-y-arc-1.md
+python3 -m longform.cli check-beat story.sqlite3 plan.json
 python3 -m longform.cli check-canon story.sqlite3 plan.json
+python3 -m longform.cli meta-set story.sqlite3 glossary_lock "Dẫn Khí (9 khiếu)->Luyện Khí; Chu Hạc Niên=ông ta; Tề lão=lão; Hành Chu=hắn"
 python3 -m longform.cli context-pack story.sqlite3 --chapter 31 --chars luc-tram-chu --recall "So Gia Pha"
 python3 -m longform.cli style-check chuong-031.md --ancient --strict
 python3 -m longform.cli cross-repeats chuong/
@@ -31,6 +33,9 @@ python3 -m longform.cli export-snapshot story.sqlite3 --out theo-doi/world-state
 - **6-field Arc Outline (`check-arc`)**: every `dan-y-arc-*.md` (>=80 words) must specify `Mục tiêu`, `Phản diện`, `Bàn tay vàng`, `Cảnh giới`, `Bản đồ`, and `Payoff` / `Cao trào`.
 - **Ancient & quality checks (`style-check --ancient --strict`)**: flags modern narration pronouns (`anh`/`cô ấy`...), anachronisms (`dầu máy`, `ô tô`, `xi măng`...), office register (`kế hoạch`, `phân công`, `thông tin`...), **4th-wall/edit leaks (`META_TEXT`: `ch.25`, `như đã kể`, `chương 4` outside title)**, **adjacent stutters (`STUTTER_TYPO`: `lá lá`, `linh linh`, `ấu ấu`)**, and mid-sentence caps (`MID_SENTENCE_CAP`: `, Nàng`).
 - **Habit ticks (`habit-report`)**: catches overused props/catchphrases across chapters (e.g., `gõ nhịp`, `cười hiền`, `tiền trao cháo múc`, `nửa chiếc bánh`).
-- **Economy Scale (`--economy-scale`)**: anchored directly inside `context-pack` L0 (e.g. *đồng/bạc* for mundane meals vs *linh thạch* for cultivation trade). Emit `item_state: lost` whenever an item is dropped/lost in prose.
+- **Static Canon & Pronoun Lock (`--glossary-lock` / `meta-set`)**: injected into `context-pack` L0 (realm hierarchy, mark rules, and per-character third-person pronouns like `Chu Hạc Niên=ông ta`, `Tề lão=lão`, `Sở Hành Chu=hắn`). Also supports `voice_card.pronoun`.
+- **Dynamic Commitments & Sliding-Window Avoid Repeating (`commitment_add`/`commitment_done`, `avoid_repeat_add`)**: surfaced in `context-pack` L2 so deferred payments/promises aren't dropped and recent props/catchphrases/scene types are banned for the next 3–5 chapters.
+- **Pre-draft Scene Beat Gate (`check-beat`)**: requires `beat_audit` (`npc_interests`, `setup_payoff`, `canon_compliance`, `epistemic_source`) BEFORE writing prose — catches NPC handouts, knowledge leaks, and teleporting before wasting draft tokens.
+- **Economy Scale (`--economy-scale`)**: anchored directly inside `context-pack` L0 (e.g. *đồng/bạc* for mundane meals vs *linh thạch* for cultivation trade). Writer only states prices at transaction moments (no mechanical balance check-offs). Emit `item_state: lost` when dropped and `item_transfer` when sold.
 - **Strict 6-score + 7-point Adversarial Reader Critic (`--strict-craft --require-logic-audit`)**: scores `pacing, prose, continuity, voice, hook, payoff_balance` + mandatory `logic_audit` (`villain_iq`, `npc_handouts`, `scene_physics`, `system_rules`, `economy_sanity`, `knowledge_pacing`, `motif_freshness`), each `{ok: bool, note: str}`. Any `ok: false` blocks `pass: true`.
 - Default **1–2 chapters per turn** (explicit opt-in for larger batches).

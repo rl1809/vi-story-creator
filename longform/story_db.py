@@ -36,6 +36,9 @@ VALID_EVENT_TYPES = (
     "motif_used",
     "chapter_ending",
     "chapter_pacing",
+    "commitment_add",
+    "commitment_done",
+    "avoid_repeat_add",
     "story_day_advance",
     "fact_assert",
 )
@@ -154,6 +157,23 @@ SCHEMA_SQL = [
         is_payoff INTEGER NOT NULL DEFAULT 0,
         uses_golden_finger INTEGER NOT NULL DEFAULT 0,
         note TEXT NOT NULL DEFAULT ''
+    )""",
+    """CREATE TABLE IF NOT EXISTS pending_commitments(
+        commitment_id TEXT PRIMARY KEY,
+        text TEXT NOT NULL,
+        due_ch INTEGER,
+        due_day REAL,
+        amount_note TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'open',
+        introduced_ch INTEGER NOT NULL DEFAULT 0,
+        resolved_ch INTEGER
+    )""",
+    """CREATE TABLE IF NOT EXISTS avoid_repeating(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        chapter INTEGER NOT NULL,
+        kind TEXT NOT NULL DEFAULT 'phrase',
+        phrase TEXT NOT NULL,
+        expires_ch INTEGER NOT NULL
     )""",
     "CREATE INDEX IF NOT EXISTS idx_events_ch ON events(chapter, scene, seq)",
     "CREATE INDEX IF NOT EXISTS idx_events_type ON events(event_type, chapter)",
@@ -424,11 +444,45 @@ def _apply_event_to_projections(db: sqlite3.Connection, row: sqlite3.Row) -> Non
                 str(data.get("note") or ""),
             ),
         )
+    elif etype == "commitment_add":
+        cid = subj or _slug(str(data.get("text") or ""), "cmt")
+        db.execute(
+            """INSERT INTO pending_commitments(commitment_id, text, due_ch, due_day, amount_note, status, introduced_ch, resolved_ch)
+               VALUES(?,?,?,?,?,'open',?,NULL)
+               ON CONFLICT(commitment_id) DO UPDATE SET
+                 text=excluded.text, due_ch=excluded.due_ch, due_day=excluded.due_day,
+                 amount_note=excluded.amount_note, status='open', resolved_ch=NULL""",
+            (
+                cid,
+                str(data.get("text") or cid),
+                data.get("due_ch"),
+                data.get("due_day"),
+                str(data.get("amount_note") or ""),
+                ch,
+            ),
+        )
+    elif etype == "commitment_done":
+        db.execute(
+            "UPDATE pending_commitments SET status='done', resolved_ch=? WHERE commitment_id=?",
+            (ch, subj),
+        )
+    elif etype == "avoid_repeat_add":
+        phrase = str(data.get("phrase") or obj or subj).strip()
+        window = int(data.get("window_ch") or 3)
+        if phrase:
+            db.execute(
+                "INSERT INTO avoid_repeating(chapter, kind, phrase, expires_ch) VALUES(?,?,?,?)",
+                (ch, str(data.get("kind") or "phrase"), phrase, ch + max(1, window)),
+            )
 
 
 def rebuild_projections(db: sqlite3.Connection, *, up_to_chapter: int | None = None) -> dict:
     """Deterministically rebuild all materialized projections from append-only `events`."""
-    for tbl in ("entities", "relations", "knowledge", "facts", "open_threads", "motif_log", "chapter_pacing"):
+    for tbl in (
+        "entities", "relations", "knowledge", "facts",
+        "open_threads", "motif_log", "chapter_pacing",
+        "pending_commitments", "avoid_repeating",
+    ):
         db.execute(f"DELETE FROM {tbl}")
     if up_to_chapter is None:
         rows = db.execute("SELECT * FROM events ORDER BY chapter, scene, seq").fetchall()

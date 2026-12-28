@@ -11,6 +11,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from longform import (
+    BEAT_AUDIT_KEYS,
     LOGIC_AUDIT_KEYS,
     analyze_chapter_prose,
     append_event,
@@ -28,6 +29,7 @@ from longform import (
     search_summaries,
     upsert_summary,
     validate_arc_outline,
+    validate_beat_plan,
     validate_chapter_plan,
     validate_critic_report,
 )
@@ -397,6 +399,45 @@ class TestLongformEngine(unittest.TestCase):
             db.execute("INSERT OR REPLACE INTO meta(key, value) VALUES('economy_scale', '1 linh thạch = 100 đồng; cơm phàm dùng đồng')")
             pack = assemble_context_pack(db, chapter=1)
             self.assertIn("1 linh thạch = 100 đồng", pack["markdown"])
+
+    def test_glossary_lock_commitments_avoid_repeating_and_check_beat(self):
+        dbp = self._mem_db()
+        with open_story_db(dbp) as db:
+            init_db(db, title="BeatTest", genre="xianxia")
+            db.execute("INSERT OR REPLACE INTO meta(key, value) VALUES('glossary_lock', 'Chu Hạc Niên=ông ta; Tề lão=lão; Sở Hành Chu=hắn')")
+            append_event(
+                db, chapter=1, event_type="char_register", subject_id="chu-hac-nien",
+                payload={"name": "Chu Hạc Niên", "voice_card": {"pronoun": "ông ta", "style": "thực dụng"}},
+            )
+            append_event(
+                db, chapter=2, event_type="commitment_add", subject_id="bao-an-thit-kho",
+                payload={"text": "Hứa đãi Tiểu Mãn bữa thịt kho", "due_ch": 3, "amount_note": "15 đồng"},
+            )
+            append_event(
+                db, chapter=2, event_type="avoid_repeat_add",
+                payload={"kind": "prop", "phrase": "nửa chiếc bánh", "window_ch": 3},
+            )
+            rebuild_projections(db)
+
+            pack = assemble_context_pack(db, chapter=3, active_chars=["chu-hac-nien"])
+            self.assertIn("Chu Hạc Niên=ông ta", pack["markdown"])
+            self.assertIn("pronoun=ông ta", pack["markdown"])
+            self.assertIn("bao-an-thit-kho", pack["markdown"])
+            self.assertIn("nửa chiếc bánh", pack["markdown"])
+            self.assertIn("never write mechanical balance check-offs", pack["markdown"])
+
+            # Pre-draft beat_audit catches missing/false & warns on avoid_repeating phrase
+            self.assertEqual(validate_beat_plan(db, {"chapter": 3})["exit_code"], 2)
+            ba_ok = {k: {"ok": True, "note": "đã rà lợi ích & nguồn tin"} for k in BEAT_AUDIT_KEYS}
+            warn_res = validate_beat_plan(db, {"chapter": 3, "beat_summary": "Tiểu Mãn cầm nửa chiếc bánh.", "beat_audit": ba_ok})
+            self.assertEqual(warn_res["exit_code"], 3)
+            self.assertTrue(any("nửa chiếc bánh" in w for w in warn_res["warnings"]))
+
+            # Resolving commitment removes it from L2
+            append_event(db, chapter=3, event_type="commitment_done", subject_id="bao-an-thit-kho")
+            rebuild_projections(db)
+            pack4 = assemble_context_pack(db, chapter=4)
+            self.assertNotIn("bao-an-thit-kho", pack4["markdown"])
 
 
 if __name__ == "__main__":

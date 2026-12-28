@@ -38,6 +38,13 @@ LOGIC_AUDIT_KEYS = (
     "motif_freshness",
 )
 
+BEAT_AUDIT_KEYS = (
+    "npc_interests",
+    "setup_payoff",
+    "canon_compliance",
+    "epistemic_source",
+)
+
 ARC_OUTLINE_SECTIONS = (
     ("goal", r"mục tiêu|muc tieu", "Mục tiêu chính của Arc"),
     ("antagonist", r"phản diện|phan dien|đối thủ", "Phản diện / đối thủ có động cơ thật"),
@@ -267,6 +274,45 @@ def check_negative_balances(db: sqlite3.Connection) -> list[dict]:
         }
         for r in rows
     ]
+
+
+def validate_beat_plan(db: sqlite3.Connection | None, plan: dict) -> dict:
+    """Pre-draft Scene Beat gate: verify NPC incentives, setups, canon, and epistemic sources BEFORE prose."""
+    errors = []
+    warnings = []
+    if not isinstance(plan, dict):
+        return {"ok": False, "exit_code": 2, "errors": ["plan must be a JSON object"], "warnings": []}
+    ba = plan.get("beat_audit")
+    if not isinstance(ba, dict):
+        errors.append("missing `beat_audit` object before drafting")
+    else:
+        missing = [k for k in BEAT_AUDIT_KEYS if k not in ba]
+        if missing:
+            errors.append("beat_audit missing keys: " + ", ".join(missing))
+        for k in BEAT_AUDIT_KEYS:
+            if k not in ba:
+                continue
+            entry = ba[k]
+            if not isinstance(entry, dict) or not isinstance(entry.get("ok"), bool):
+                errors.append(f"beat_audit.{k} must be {{'ok': bool, 'note': str}}")
+            elif not str(entry.get("note") or "").strip():
+                errors.append(f"beat_audit.{k}.note must state concrete reasoning")
+            elif entry["ok"] is False:
+                errors.append(f"beat_audit.{k} flagged ok=false — fix beat before writing prose")
+
+    ch = int(plan.get("chapter") or 0)
+    beat_text = str(plan.get("beat_summary") or "").lower()
+    if db is not None and ch > 0 and beat_text and _has_table(db, "avoid_repeating"):
+        ars = db.execute(
+            "SELECT phrase, expires_ch FROM avoid_repeating WHERE chapter < ? AND expires_ch >= ?",
+            (ch, ch),
+        ).fetchall()
+        for r in ars:
+            ph = str(r["phrase"] or "").strip().lower()
+            if ph and ph in beat_text:
+                warnings.append(f"beat_summary reuses avoid_repeating phrase '{r['phrase']}' (until ch.{r['expires_ch']})")
+    exit_code = 2 if errors else (3 if warnings else 0)
+    return {"ok": not errors, "exit_code": exit_code, "errors": errors, "warnings": warnings}
 
 
 def validate_arc_outline(md_text: str, *, min_words: int = 80) -> dict:
