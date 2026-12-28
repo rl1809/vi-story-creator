@@ -102,6 +102,9 @@ class Review(unittest.TestCase):
                              ("Năm một nghìn chín trăm năm mươi mốt, ông Hòa về.", 1951)]:
             self.assertEqual(check_lifespans(phrase, limits)[0]["year"], year)
         self.assertEqual(check_lifespans("Năm 2003, bố em xin nghỉ.", limits), [])
+        past = "Năm 2010, gia đình dọn đi. Ông Hòa đã qua đời trước đó nhiều năm."
+        self.assertEqual(check_lifespans(past, limits), [])
+        self.assertTrue(check_lifespans(past + " Ông Hòa lái xe.", limits))
 
     def test_serial_and_hash(self):
         path = self.submit(1)

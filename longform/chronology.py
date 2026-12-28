@@ -58,7 +58,15 @@ def check_lifespans(text, limits):
                 if born <= year <= died:
                     continue
                 # Keep the year and a plausible action in the same short passage.
-                if alias.search(norm[match.end():match.end()+180]):
+                passage = norm[match.end():match.end()+180]
+                for mention in alias.finditer(passage):
+                    # An explicit statement of prior death does not assign a later action.
+                    if year > died and re.match(
+                        r"\s+(?:đã\s+)?(?:mất|qua đời|chết)\s+(?:từ |trước đó |trước đấy |trước khi )",
+                        passage[mention.end():],
+                    ):
+                        continue
                     hits.append({"code": "CHECK_LIFESPAN", "line": i, "actor": actor, "year": year,
                                  "bound": born if year < born else died, "excerpt": line[:320]})
+                    break
     return hits
