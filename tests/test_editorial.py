@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from longform import blind, craft, editorial, genres, review
+from longform.bca import assemble_context_pack
 from longform.story_db import init_db, open_story_db
 from test_reader import SPEC, packet
 
@@ -103,6 +104,40 @@ class Editing(unittest.TestCase):
                 editorial.check_scene(spec,text,scene(1,text,spec),{'trust':'0'})
         with self.assertRaises(KeyError):
             editorial.check_scene(STRICT, text, dict(scene(1,text), lenses={}), {'trust':'0'})
+
+    def test_ten_chapter_editorial_flow_each_pack(self):
+        # Synthetic passages test wiring, not the literary merits of a genre.
+        for pack in genres.PACKS:
+            with self.subTest(pack=pack), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                spec = dict(STRICT, **genres.suggest(pack))
+                with open_story_db(root/'book.db') as db:
+                    init_db(db)
+                    craft.configure(db,spec)
+                    for n in range(1,11):
+                        p,text = packet(n)
+                        p['editor'] = scene(n,text,spec)
+                        p['beat'].update(choice=f'Quyết định {n}', ending=f'kết {n%3}')
+                        if n%2:
+                            p['beat'].pop('paid',None)
+                            p['beat'].update(seed=f'Câu hỏi {n}', due=n+1)
+                        else:
+                            p['beat']['paid'] = f'Câu hỏi {n-1}'
+                            p['editor']['setup_quote'] = packet(n-1)[1].splitlines()[0]
+                        p['canon'].update(story_day=n, is_payoff=n%2==0,
+                                          conflict_type='family' if n%2 else 'internal')
+                        fp = root/f'chuong-{n:03d}.md'
+                        fp.write_text(text)
+                        ctx = assemble_context_pack(db, chapter=n, beat=p['beat'])
+                        self.assertLessEqual(ctx['estimated_tokens'],8000)
+                        for k in spec['lenses']:
+                            self.assertIn(craft.LENSES[k],ctx['markdown'])
+                        self.assertIn(f'trust = {n-1}',ctx['markdown'])
+                        self.assertNotIn('Sảng văn:',ctx['markdown'])
+                        review.finalize(db,fp,p)
+                    result = review.audit(db,root,10)
+                    self.assertFalse(result['pending'])
+                    self.assertEqual(result['state']['trust'],'10')
 
     def test_prose_and_chance(self):
         body = 'Mai họp rồi. Ông ấy gửi quà năm con mười lăm tuổi. Hóa ra là anh trai.'
