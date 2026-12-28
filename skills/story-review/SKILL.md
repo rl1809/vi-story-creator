@@ -6,6 +6,8 @@ metadata: {"openclaw":{"source":"https://github.com/rl1809/vi-story-creator"}}
 ---
 # story-review: Thẩm định bản thảo đa góc nhìn kiểu tổng biên tập (chỉ chẩn đoán, không sửa)
 
+Với sách dài mới dùng SQLite, đọc [quy trình theo trải nghiệm độc giả](../../longform/READER.md) trong repo trước khi thiết kế, viết hoặc duyệt chương. Chỉ đọc hồ sơ và kết quả audit-book để thẩm định, không sửa dữ liệu sách.
+
 > Phiên bản: đọc trước `agents_version` trong `.story-deployed` ở gốc dự án. Khi khác `agents_version: 51` (thiếu / không phải số nguyên / nhỏ hơn hoặc lớn hơn 51), **vẫn kiểm tra vai trò của môi trường hiện tại và spawn bình thường**, chỉ nhắc một câu dễ hiểu trong mục "Lần này thẩm định thế nào" (<51 nhắc chạy `$story-setup` rồi mở phiên mới, ZCode cập nhật plugin trước; >51 nhắc thêm cập nhật `vi-story-creator` trước, đừng dùng bản cũ hạ cấp ghi đè). Nhắc phiên bản không kích hoạt hạ cấp.
 
 **Định vị**: kiểm tra "câu chuyện có hay không, có logic không, có giữ chân độc giả không, thiết lập có sụp không" — chuyên soi điểm độc thương mại, trượt màn hình đầu, nhịp điểm bán và móc câu, nhân vật OOC / độ căng CP, tính nhất quán dữ kiện và phục bút xuyên chương; chỉ đưa chẩn đoán và hướng sửa tối thiểu, không đụng vào bản thảo (có thể hiệu đính dữ liệu theo dõi truyện dài). **Câu chữ bề mặt, giọng AI, dấu câu và trình bày màn hình dọc thuộc về `$story-deslop`; skill này không chấm cấp S1–S4 cho câu chữ bề mặt.** **Thứ tự vàng**: chạy `$story-review` chốt cốt truyện và logic trước, sau đó mới chạy `$story-deslop` trau chuốt câu văn khử giọng AI.

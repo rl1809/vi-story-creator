@@ -1,8 +1,11 @@
 # vi-story-creator
 
+Với sách dài mới dùng SQLite, đọc [quy trình theo trải nghiệm độc giả](longform/READER.md) trong repo trước khi thiết kế, viết hoặc duyệt chương. Dùng profile-set, finalize-chapter và audit-book. Chọn nhịp và tiêu chí theo từng sách.
+
 **vi-story-creator** là bộ công cụ viết tiểu thuyết mạng hoàn toàn bằng **tiếng Việt**, tối ưu cho **Codex CLI**:
 - **14 skills** bao trọn quy trình: khảo sát xu hướng → phân tích truyện mẫu → lập dàn ý & viết chương → khử "mùi AI" tiếng Việt → thẩm định đa góc độ → tạo ảnh bìa & chuẩn bị đăng.
 - **62 gói thể loại** (38 truyện dài + 24 truyện ngắn) hoàn toàn bằng tiếng Việt.
+- **[Nhịp sảng văn cho truyện dài](longform/README.md#sảng-văn)** tùy chọn trong CLI Python, dùng kèm thể loại nền.
 - **Đếm độ dài theo số từ tiếng Việt** (`visible_words_v1`).
 - **Bộ lọc khử "mùi AI" bản địa hóa cho tiếng Việt** với biên từ Unicode (`\p{L}\p{N}`).
 - **Local Web Dashboard** chạy cục bộ tại `127.0.0.1` (`$story dashboard`), dữ liệu bản thảo không rời khỏi máy bạn.

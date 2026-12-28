@@ -9,7 +9,8 @@ from __future__ import annotations
 import json
 import sqlite3
 
-from .story_db import search_summaries
+from . import craft
+from .story_db import search_summaries, uses_sang_van
 
 CHARS_PER_TOKEN_EST = 3.2  # conservative Vietnamese estimate
 
@@ -40,6 +41,7 @@ def assemble_context_pack(
     active_locations: list[str] | None = None,
     beat_summary: str = "",
     prev_tail: str = "",
+    beat: dict | None = None,
     global_anchors: str = "",
     recall_query: str = "",
     max_tokens: int = 8000,
@@ -55,13 +57,20 @@ def assemble_context_pack(
     econ_row = db.execute("SELECT value FROM meta WHERE key='economy_scale'").fetchone()
     gloss_row = db.execute("SELECT value FROM meta WHERE key='glossary_lock'").fetchone()
     l0_lines = [f"## L0 · Global Anchors (ch.{ch})", global_anchors.strip() or "(use book style card & world rules)"]
+    spec = craft.profile(db)
+    l0_lines.extend(craft.guide(db, ch, beat))
+    if uses_sang_van(db):
+        l0_lines.append("- Sảng văn: Gieo sức ép cụ thể, để nhân vật tự xoay chuyển bằng lợi thế đã gieo. "
+                        "Trong mỗi 3 chương nên có một thắng lợi nhìn thấy được. Cho thấy ai mất gì, "
+                        "ai đổi thái độ và quyền lựa chọn mới của nhân vật. Đổi kiểu thắng, tránh lặp cảnh vả mặt.")
     if econ_row and econ_row["value"].strip():
         l0_lines.append(f"- Economy Scale: {econ_row['value']}")
     if gloss_row and gloss_row["value"].strip():
         l0_lines.append(f"- Glossary & Pronoun Lock: {gloss_row['value']}")
     l0_lines.append("- Style Rule: State only the price paid/received in a transaction; leave running totals to SQLite unless the character faces a shortage. Use natural time phrases (not raw day counters like 'Sáng ngày sáu'). Keep 1-line beats for action/tension; group 2-3 sentences per paragraph in dialogue/daily/investigation.")
     l0_lines.append("- Stitch & Chronology Rule: Write each chapter strictly forward in one pass — never jump back to morning/noon after afternoon/evening unless explicitly framed as a flashback, never repeat a purchase/wound-dressing/meal/announcement beat twice, and open without echoing the previous chapter's final line verbatim.")
-    l0_lines.append("- Subtext & Canon Math Rule: Keep echoed/overheard/past voices fragmentary and sensory (never let them read out full names, places, motives, and culprits as exposition). Before any bid/purchase, check `bal` in L2; compute realm-tier gaps and countdown days/locations strictly from L2.")
+    if not spec:
+        l0_lines.append("- Subtext & Canon Math Rule: Keep echoed/overheard/past voices fragmentary and sensory (never let them read out full names, places, motives, and culprits as exposition). Before any bid/purchase, check `bal` in L2; compute realm-tier gaps and countdown days/locations strictly from L2.")
     l0 = _trim_to_budget("\n".join(l0_lines), int(max_tokens * 0.14))
 
     # L1: Immediate History (last 3 chapters + tail of ch. N-1, ~3k tok cap)
@@ -72,12 +81,11 @@ def assemble_context_pack(
         (ch, max(1, ch - 3)),
     ).fetchall()
     l1_parts = ["## L1 · Immediate History"]
-    for r in recent_rows:
-        l1_parts.append(_summary_line(r))
     if prev_tail.strip():
         l1_parts.append(f"\n### Tail of ch.{ch - 1}\n{prev_tail.strip()}")
     if beat_summary.strip():
         l1_parts.append(f"\n### Current Beat (ch.{ch})\n{beat_summary.strip()}")
+    l1_parts.extend(_summary_line(r) for r in recent_rows)
     l1 = _trim_to_budget("\n".join(l1_parts), int(max_tokens * 0.36))
 
     # L2: Targeted Subgraph (active chars, items, temporal relations, character knowledge, due threads, cooldowns)
@@ -246,12 +254,15 @@ def assemble_context_pack(
             last5 = ", ".join(f"ch.{r['chapter']}:{r['conflict_type']}" for r in reversed(p_rows[:5]))
             last_pay = next((r["chapter"] for r in p_rows if r["is_payoff"]), None)
             last_gf = next((r["chapter"] for r in p_rows if r["uses_golden_finger"]), None)
-            l2_parts.append("### Pacing Heartbeat (70% tiên hiệp / 30% đời thường)")
+            l2_parts.append("### Pacing Heartbeat")
             l2_parts.append(f"- Recent conflicts: {last5}")
-            l2_parts.append(
-                f"- Last payoff: {'ch.' + str(last_pay) if last_pay else 'NONE in last 10ch!'} | "
-                f"Last golden finger: {'ch.' + str(last_gf) if last_gf else 'NONE in last 10ch!'}"
-            )
+            if not spec or spec.get("golden_finger"):
+                l2_parts.append(
+                    f"- Last payoff: {'ch.' + str(last_pay) if last_pay else 'NONE in last 10ch!'} | "
+                    f"Last golden finger: {'ch.' + str(last_gf) if last_gf else 'NONE in last 10ch!'}"
+                )
+            else:
+                l2_parts.append(f"- Last payoff: {last_pay or '—'}")
     l2 = _trim_to_budget("\n".join(l2_parts), int(max_tokens * 0.30))
 
     # L3: Hierarchical Arc/Cluster/Volume Summaries + FTS5 Deep Recall (~1.6k tok cap)

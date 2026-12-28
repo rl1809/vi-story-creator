@@ -10,6 +10,10 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+from decimal import Decimal
+
+from .story_db import uses_sang_van
+from . import craft
 
 DEFAULT_ENDING_COOLDOWN_CH = 3
 DEFAULT_MOTIF_COOLDOWN_CH = 30
@@ -25,6 +29,7 @@ VALID_CONFLICT_TYPES = (
     "social",
     "survival",
     "exploration",
+    "relationship", "internal", "ethical", "professional", "family", "political", "discovery", "environment",
 )
 REQUIRED_CRAFT_SCORES = ("pacing", "prose", "continuity", "voice", "hook", "payoff_balance")
 
@@ -47,9 +52,9 @@ BEAT_AUDIT_KEYS = (
 
 ARC_OUTLINE_SECTIONS = (
     ("goal", r"mục tiêu|muc tieu", "Mục tiêu chính của Arc"),
-    ("antagonist", r"phản diện|phan dien|đối thủ", "Phản diện / đối thủ có động cơ thật"),
-    ("golden_finger", r"bàn tay vàng|ban tay vang|cơ chế cốt lõi|kim thủ chỉ", "Tiến hóa bàn tay vàng / cơ chế cốt lõi"),
-    ("realm", r"cảnh giới|canh gioi|đột phá|dot pha|thực lực", "Mốc cảnh giới / đột phá"),
+    ("antagonist", r"phản diện|phan dien|đối thủ|đối lực|trở lực|xung đột", "Đối lực"),
+    ("golden_finger", r"bàn tay vàng|ban tay vang|cơ chế cốt lõi|kim thủ chỉ|lời hứa độc giả|động lực truyện", "Lời hứa độc giả"),
+    ("realm", r"cảnh giới|canh gioi|đột phá|dot pha|thực lực|chuyển biến|bước ngoặt", "Chuyển biến"),
     ("map", r"bản đồ|ban do|không gian|khong gian|địa bàn", "Bản đồ / không gian mở rộng"),
     ("payoff", r"payoff|cao trào|cao trao|kết arc|ket arc|phần thưởng", "Cao trào & payoff cuối Arc"),
 )
@@ -211,6 +216,13 @@ def validate_chapter_plan(
             "SELECT chapter, conflict_type, is_payoff, uses_golden_finger FROM chapter_pacing WHERE chapter < ? ORDER BY chapter DESC LIMIT 9",
             (int(chapter),),
         ).fetchall()
+        if uses_sang_van(db) and int(chapter) >= 3 and is_payoff is not True:
+            recent = [r for r in recent_p if r["chapter"] >= int(chapter) - 2]
+            if len(recent) < 2:
+                add("warn", "PACING_HISTORY_GAP", "Thiếu chapter_pacing trong hai chương trước.")
+            elif not any(r["is_payoff"] for r in recent):
+                add("warn", "SANG_VAN_PAYOFF_DUE",
+                    "Hai chương trước chưa có thắng lợi. Cân nhắc trả một nút đã gieo trong chương này.")
         if ctype == "ledger":
             streak = 0
             for r in recent_p:
@@ -237,30 +249,45 @@ def validate_chapter_plan(
                     f"Already {streak} consecutive '{ctype}' chapters before ch.{chapter}; consider rotating conflict type",
                     streak=streak,
                 )
+        spec = craft.profile(db)
+        if spec and int(chapter) >= spec["payoff_window"] and not is_payoff:
+            last = db.execute("SELECT MAX(chapter) FROM chapter_pacing WHERE is_payoff=1 AND chapter<?", (chapter,)).fetchone()[0]
+            if int(chapter) - (last or 0) >= spec["payoff_window"]:
+                add("warn", "READER_PAYOFF_DUE", "Trả một lời hứa bằng chuyển biến có ý nghĩa với độc giả.")
         if int(chapter) >= 10 and int(chapter) % 10 == 0 and len(recent_p) >= 9:
-            if not is_payoff and not any(r["is_payoff"] for r in recent_p):
+            if not spec and not is_payoff and not any(r["is_payoff"] for r in recent_p):
                 add(
                     "warn", "MISSING_CLUSTER_PAYOFF",
                     f"No payoff chapter in ch.{int(chapter)-9}..{int(chapter)-1}; deliver a clear win/reward in ch.{chapter}",
                 )
-            if not uses_golden_finger and not any(r["uses_golden_finger"] for r in recent_p):
+            if (not spec or spec.get("golden_finger")) and not uses_golden_finger and not any(r["uses_golden_finger"] for r in recent_p):
                 add(
                     "warn", "FROZEN_GOLDEN_FINGER",
                     f"Golden finger unused across ch.{int(chapter)-9}..{int(chapter)-1}; weave it into ch.{chapter}",
                 )
 
     # 8. Planned spend vs current balance (blocks impossible bids/purchases)
-    for sp in planned_spend or []:
-        cid = str(sp.get("char_id") or "")
-        amt = sp.get("amount")
-        if not cid or not isinstance(amt, (int, float)) or isinstance(amt, bool):
+    totals: dict[str, Decimal] = {}
+    if planned_spend is not None and not isinstance(planned_spend, list):
+        add("block", "INVALID_SPEND", "planned_spend must be a list")
+        planned_spend = []
+    for i, sp in enumerate(planned_spend or []):
+        cid = sp.get("char_id") if isinstance(sp, dict) else None
+        amt = sp.get("amount") if isinstance(sp, dict) else None
+        if (not isinstance(cid, str) or not cid.strip() or type(amt) not in (int, float)
+                or not Decimal(str(amt)).is_finite() or amt < 0):
+            add("block", "INVALID_SPEND", f"Invalid planned_spend[{i}] character or amount")
             continue
+        totals[cid] = totals.get(cid, Decimal(0)) + Decimal(str(amt))
+    for cid, total in totals.items():
         row = db.execute("SELECT name, balance FROM entities WHERE id=? AND kind='character'", (cid,)).fetchone()
-        if row and float(row["balance"]) < float(amt):
+        if row is None:
+            add("block", "UNKNOWN_SPENDER", f"Unknown spending character: {cid}", char_id=cid)
+        elif Decimal(str(row["balance"])) < total:
             add(
                 "block", "INSUFFICIENT_BALANCE",
-                f"Character '{row['name']}' ({cid}) has balance {row['balance']} < planned spend {amt} ({sp.get('note') or ''})",
-                char_id=cid, balance=row["balance"], planned_amount=amt,
+                f"Character '{row['name']}' ({cid}) has balance {row['balance']} < total planned spend {total}",
+                char_id=cid, balance=row["balance"], planned_amount=float(total),
             )
 
     # 9. Pending commitment due_day countdown check
@@ -327,6 +354,12 @@ def validate_beat_plan(db: sqlite3.Connection | None, plan: dict) -> dict:
             elif entry["ok"] is False:
                 errors.append(f"beat_audit.{k} flagged ok=false — fix beat before writing prose")
 
+    if db is not None and craft.profile(db):
+        try:
+            warnings.extend(craft.check_design(db, plan))
+        except ValueError as exc:
+            errors.append(str(exc))
+            return {"ok": False, "exit_code": 2, "errors": errors, "warnings": warnings}
     ch = int(plan.get("chapter") or 0)
     beat_text = str(plan.get("beat_summary") or "").lower()
     if db is not None and ch > 0 and beat_text and _has_table(db, "avoid_repeating"):
@@ -406,6 +439,10 @@ def validate_critic_report(
     for key in ("chapter", "pass", "scores", "issues", "model"):
         if key not in report:
             errors.append(f"missing required field: {key}")
+    if type(report.get("pass")) is not bool:
+        errors.append("pass must be a JSON boolean")
+    if type(report.get("chapter")) is not int or report["chapter"] < 1:
+        errors.append("chapter must be a positive integer")
     scores = report.get("scores")
     if not isinstance(scores, dict) or not scores:
         errors.append("scores must be a non-empty object")

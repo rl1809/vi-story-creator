@@ -3,7 +3,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
+import sqlite3
+
+from . import craft, review
 from pathlib import Path
 
 from .bca import assemble_context_pack, pending_rollup_ranges
@@ -36,6 +40,17 @@ from .style_metrics import (
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="Longform SQLite story engine (2,000-chapter ready)")
     sub = ap.add_subparsers(dest="cmd", required=True)
+
+    for name in ("profile-set", "finalize-chapter", "audit-book"):
+        command = sub.add_parser(name)
+        command.add_argument("db")
+        if name == "audit-book":
+            command.add_argument("directory", type=Path)
+            command.add_argument("--count", type=int, required=True)
+        else:
+            command.add_argument("json_file", type=Path)
+            if name == "finalize-chapter":
+                command.add_argument("markdown", type=Path)
 
     p_init = sub.add_parser("init")
     p_init.add_argument("db")
@@ -79,6 +94,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_bca.add_argument("--chapter", type=int, required=True)
     p_bca.add_argument("--chars", default="")
     p_bca.add_argument("--items", default="")
+    p_bca.add_argument("--previous-md", help="Use the last 1200 characters of the previous chapter")
+    p_bca.add_argument("--beat-json", help="Current chapter plan containing beat_summary")
     p_bca.add_argument("--recall", default="")
     p_bca.add_argument("--max-tokens", type=int, default=8000)
 
@@ -136,6 +153,25 @@ def _csv(val: str) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     a = build_parser().parse_args(argv)
+    if a.cmd in ("profile-set", "finalize-chapter", "audit-book"):
+        try:
+            with open_story_db(a.db, read_only=a.cmd == "audit-book") as db:
+                if a.cmd == "audit-book":
+                    result = review.audit(db, a.directory, a.count)
+                else:
+                    db.execute("BEGIN IMMEDIATE")
+                    init_db(db)
+                    data = json.loads(a.json_file.read_text(encoding="utf-8"))
+                    if a.cmd == "profile-set":
+                        craft.configure(db, data)
+                        result = {"profile": data}
+                    else:
+                        result = review.finalize(db, a.markdown, data)
+        except (KeyError, TypeError, ValueError, AttributeError, OSError, sqlite3.Error) as exc:
+            print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+            return 2
+        print(json.dumps({"ok": True, **result}, ensure_ascii=False, indent=2))
+        return 0
     if a.cmd == "style-check":
         res = analyze_chapter_prose(Path(a.chapter_md).read_text(encoding="utf-8"), ancient=a.ancient)
         print(json.dumps(res, ensure_ascii=False, indent=2))
@@ -143,8 +179,6 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         return 0
     if a.cmd == "cross-repeats":
-        import re
-
         cdir = Path(a.chapters_dir)
         chapters = {}
         for fp in sorted(cdir.glob("chuong-*.md")):
@@ -155,8 +189,6 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"ok": not hits, "chapters_scanned": len(chapters), "repeats": hits}, ensure_ascii=False, indent=2))
         return 3 if hits else 0
     if a.cmd == "habit-report":
-        import re
-
         cdir = Path(a.chapters_dir)
         chapters = {}
         for fp in sorted(cdir.glob("chuong-*.md")):
@@ -167,8 +199,6 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"ok": not hits, "chapters_scanned": len(chapters), "ticks": hits}, ensure_ascii=False, indent=2))
         return 3 if hits else 0
     if a.cmd == "check-boundaries":
-        import re
-
         cdir = Path(a.chapters_dir)
         chapters = {}
         for fp in sorted(cdir.glob("chuong-*.md")):
@@ -238,11 +268,24 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return int(res["exit_code"])
     if a.cmd == "context-pack":
+        tail = Path(a.previous_md).read_text(encoding="utf-8").rstrip()[-1200:] if a.previous_md else ""
+        if a.previous_md:
+            number = re.fullmatch(r"chuong-(\d+)", Path(a.previous_md).stem)
+            if not tail or a.chapter <= 1 or (number and int(number[1]) != a.chapter - 1):
+                print(json.dumps({"ok": False, "errors": ["Expected non-empty previous chapter"]}))
+                return 2
+        beat = {}
+        if a.beat_json:
+            beat = json.loads(Path(a.beat_json).read_text(encoding="utf-8"))
+            if (not isinstance(beat, dict) or beat.get("chapter") != a.chapter
+                    or not isinstance(beat.get("beat_summary"), str) or not beat["beat_summary"].strip()):
+                print(json.dumps({"ok": False, "errors": ["Expected current chapter and beat_summary"]}))
+                return 2
         with open_story_db(a.db, read_only=True) as db:
             res = assemble_context_pack(
                 db, chapter=a.chapter, active_chars=_csv(a.chars),
                 active_items=_csv(a.items), recall_query=a.recall,
-                max_tokens=a.max_tokens,
+                max_tokens=a.max_tokens, prev_tail=tail, beat=beat, beat_summary=beat.get("beat_summary", ""),
             )
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return 0
@@ -264,8 +307,22 @@ def main(argv: list[str] | None = None) -> int:
             require_logic_audit=a.require_logic_audit,
             chapter_text=ch_text,
         )
-        metrics = analyze_chapter_prose(ch_text, ancient=True) if ch_text is not None else {}
-        if a.strict_craft and report.get("pass") is True and ch_text is not None:
+        if a.strict_craft and not (ch_text or "").strip():
+            chk["ok"] = False
+            chk["errors"].append("--strict-craft requires a non-empty --chapter-md")
+        if chk["ok"] and a.strict_craft:
+            number = re.fullmatch(r"chuong-(\d+)", Path(a.chapter_md).stem)
+            if number and int(number[1]) != report["chapter"]:
+                chk["ok"] = False
+                chk["errors"].append("critic chapter differs from markdown filename")
+        ancient = True
+        if Path(a.db).is_file():
+            with open_story_db(a.db, read_only=True) as db:
+                if db.execute("SELECT 1 FROM sqlite_master WHERE name='meta'").fetchone():
+                    spec = craft.profile(db)
+                    ancient = spec is None or spec.get("ancient", False)
+        metrics = analyze_chapter_prose(ch_text, ancient=ancient) if ch_text is not None else {}
+        if chk["ok"] and a.strict_craft and report.get("pass") is True and ch_text is not None:
             hard_flags = [f for f in metrics.get("flags", []) if f in STRICT_BLOCK_FLAGS]
             if hard_flags:
                 chk["ok"] = False

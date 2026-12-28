@@ -1,4 +1,6 @@
 """Unit tests + 200-chapter synthetic stress test for the longform 2,000-chapter engine."""
+import io
+from contextlib import redirect_stdout
 import json
 import sys
 import tempfile
@@ -35,6 +37,7 @@ from longform import (
     validate_critic_report,
 )
 from longform.story_db import _slug
+from longform.cli import main
 
 
 class TestLongformEngine(unittest.TestCase):
@@ -569,6 +572,75 @@ class TestLongformEngine(unittest.TestCase):
             self.assertIn("due in 3d", pack["markdown"])
             self.assertIn("Stitch & Chronology Rule", pack["markdown"])
             self.assertIn("Subtext & Canon Math Rule", pack["markdown"])
+
+    def test_spend_per_character_and_invalid_inputs(self):
+        with open_story_db(self._mem_db()) as db:
+            init_db(db)
+            for cid in ("a", "b"):
+                append_event(db, chapter=1, event_type="char_register", subject_id=cid,
+                             payload={"name": cid, "balance": 100})
+            rebuild_projections(db)
+            def check(*items):
+                return validate_chapter_plan(db, chapter=2, planned_spend=list(items))
+            spend = {"char_id": "a", "amount": 60}
+            self.assertTrue(check(spend, dict(spend, char_id="b"))["ok"])
+            self.assertTrue(check(spend, dict(spend, amount=40))["ok"])
+            self.assertEqual(check(spend, spend)["issues"][0]["planned_amount"], 120)
+            for invalid in (None, {}, dict(spend, char_id="unknown"), dict(spend, amount=-1),
+                            dict(spend, amount=True), dict(spend, amount=float("nan"))):
+                self.assertEqual(check(invalid)["exit_code"], 2)
+
+    def test_strict_critic_needs_verifiable_chapter(self):
+        dbp = self._mem_db()
+        report = {"chapter": 3, "pass": True, "scores": dict.fromkeys(
+            ("pacing", "prose", "continuity", "voice", "hook", "payoff_balance"), 4),
+            "issues": [], "model": "muse"}
+        for value in ("false", 1, None):
+            self.assertFalse(validate_critic_report({**report, "pass": value})["ok"])
+        fp = dbp.with_name("critic.json")
+        fp.write_text(json.dumps(report))
+        args = ["critic-save", str(dbp), str(fp), "--strict-craft"]
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(main(args), 2)
+            for name, body, code in [("chuong-002.md", "Cửa mở.", 2),
+                                     ("chuong-003.md", " ", 2), ("chuong-003.md", "Cửa mở.", 0)]:
+                md = dbp.with_name(name)
+                md.write_text(body, encoding="utf-8")
+                self.assertEqual(main(args + ["--chapter-md", str(md)]), code)
+
+    def test_sang_van_optional_rolling_payoff(self):
+        with open_story_db(self._mem_db()) as db:
+            init_db(db, genre="xianxia")
+            for n in (1, 2):
+                append_event(db, chapter=n, event_type="chapter_pacing",
+                             payload={"conflict_type": "social", "is_payoff": False})
+            rebuild_projections(db)
+            self.assertEqual(validate_chapter_plan(db, chapter=3)["exit_code"], 0)
+            db.execute("INSERT INTO meta VALUES('pacing_profile','sang-van')")
+            self.assertIn("Sảng văn", assemble_context_pack(db, chapter=3)["markdown"])
+            self.assertEqual(validate_chapter_plan(db, chapter=3, is_payoff=True)["exit_code"], 0)
+            result = validate_chapter_plan(db, chapter=3)
+            self.assertEqual(result["exit_code"], 3)
+            self.assertEqual(result["issues"][0]["code"], "SANG_VAN_PAYOFF_DUE")
+            self.assertEqual(validate_chapter_plan(db, chapter=4)["issues"][0]["code"], "PACING_HISTORY_GAP")
+
+    def test_context_cli_uses_previous_tail_and_current_beat(self):
+        dbp = self._mem_db()
+        with open_story_db(dbp) as db:
+            init_db(db)
+        md = dbp.with_name("chuong-001.md")
+        md.write_text("A" * 1400 + "Kết chương", encoding="utf-8")
+        beat = dbp.with_name("beat.json")
+        beat.write_text(json.dumps({"chapter": 2, "beat_summary": "Mở cửa"}))
+        args = ["context-pack", str(dbp), "--chapter", "2", "--previous-md", str(md), "--beat-json", str(beat)]
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(main(args), 0)
+            context = json.loads(out.getvalue())["markdown"]
+            self.assertIn("Kết chương", context)
+            self.assertIn("Mở cửa", context)
+            self.assertNotIn("A" * 1200, context)
+            beat.write_text("{}")
+            self.assertEqual(main(args), 2)
 
 
 if __name__ == "__main__":

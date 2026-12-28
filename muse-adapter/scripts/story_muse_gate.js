@@ -611,9 +611,9 @@ function preflight(args) {
     const arcWords = (arcBody.match(/\p{L}+/gu) || []).length;
     const pillars = [
       ["Mục tiêu", /mục tiêu|muc tieu/],
-      ["Phản diện", /phản diện|phan dien|đối thủ/],
-      ["Bàn tay vàng", /bàn tay vàng|ban tay vang|cơ chế cốt lõi|kim thủ chỉ/],
-      ["Cảnh giới", /cảnh giới|canh gioi|đột phá|dot pha|thực lực/],
+      ["Đối lực", /phản diện|phan dien|đối thủ|đối lực|trở lực|xung đột/],
+      ["Lời hứa độc giả", /bàn tay vàng|ban tay vang|cơ chế cốt lõi|kim thủ chỉ|lời hứa độc giả|động lực truyện/],
+      ["Chuyển biến", /cảnh giới|canh gioi|đột phá|dot pha|thực lực|chuyển biến|bước ngoặt/],
       ["Bản đồ", /bản đồ|ban do|không gian|khong gian|địa bàn/],
       ["Payoff", /payoff|cao trào|cao trao|kết arc|ket arc|phần thưởng/],
     ];
@@ -858,7 +858,7 @@ function snapshot(args) {
     "",
     "## Điền trước khi viết arc tiếp theo",
     "",
-    "- Sức mạnh/cảnh giới hiện tại và trần arc:",
+    "- Năng lực, quan hệ và giới hạn hiện tại:",
     "- Tài nguyên, tiền bạc, vật phẩm quan trọng:",
     "- Quan hệ đang hoạt động, mức thân mật, lời hứa chưa trả:",
     "- Kẻ địch/thế lực đang mở:",

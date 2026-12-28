@@ -1,5 +1,7 @@
 # vi-story-creator trên Muse
 
+Với sách dài mới dùng SQLite, đọc [quy trình theo trải nghiệm độc giả](../longform/READER.md) trong repo trước khi thiết kế, viết hoặc duyệt chương. Dùng profile-set, finalize-chapter và audit-book. Chọn nhịp và tiêu chí theo từng sách.
+
 Dùng skill này khi anh muốn mở, viết tiếp, rà soát, khử mùi AI, phân tích, làm bìa hoặc chuẩn bị xuất bản một bộ truyện bằng bộ công cụ `vi-story-creator`. Muse là host `muse`: không giả lập Codex CLI, không chạy `browser-cdp`, không cần API key tạo ảnh, và không ghi đè cấu hình của host khác.
 
 Repo gốc được dịch từ bộ quy tắc viết truyện tiếng Trung sang tiếng Việt. Mục tiêu là viết đúng các thể loại, mô-típ, nhịp chương và kỳ vọng độc giả của truyện mạng Trung Quốc bằng tiếng Việt; bối cảnh, tên người, địa danh và nền tảng không mặc định phải Việt Nam hóa. Chỉ chuyển bối cảnh sang Việt Nam khi anh yêu cầu rõ.

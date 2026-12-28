@@ -1,5 +1,7 @@
 # Longform Engine (2,000-chapter ready) — pure Muse workflow
 
+Với sách dài mới dùng SQLite, đọc [quy trình theo trải nghiệm độc giả](READER.md) trong repo trước khi thiết kế, viết hoặc duyệt chương. Dùng profile-set, finalize-chapter và audit-book. Chọn nhịp và tiêu chí theo từng sách.
+
 Stdlib-only Python engine (`sqlite3` + FTS5) backing `vi-story-creator` without external vector/graph DBs. Writing and critic stay **100% on Muse** (no cross-model `agy`/`codex` review required); quality is enforced by 0-token deterministic gates + machine-readable `critic_report.json`.
 
 ## Modules
@@ -8,15 +10,27 @@ Stdlib-only Python engine (`sqlite3` + FTS5) backing `vi-story-creator` without 
 - `bca.py`: Budgeted Context Assembler (`<= 8,000` tokens across L0 global anchors, L1 last 3 chapters, L2 targeted subgraph, L3 hierarchical macro summaries + FTS5 deep recall) + rollup tracker (`cluster10` / `arc` 50ch / `volume` 250ch).
 - `style_metrics.py`: 0-token Vietnamese prose/slop analyzer (`dist2`, `mattr`, `burstiness`, `dialogue_ratio`, repeated 4-grams, cliché hits, composite `slop_score`).
 
+## Sảng văn
+
+Giữ nguyên thể loại nền. Bật nhịp sảng văn cho từng truyện bằng `python3 -m longform.cli meta-set story.sqlite3 pacing_profile sang-van`. Đổi giá trị thành `default` để tắt.
+
+- Trong dàn ý, ghi rõ nhân vật bị ép điều gì, quân bài nào đã gieo, nhân vật tự quyết định ra sao và thắng lợi làm thay đổi quyền lợi nào. Luân phiên thắng bằng nghề, mưu, sức mạnh hoặc quan hệ. Cho đối thủ có lý do để chống trả.
+- Ví dụ, người học việc bị gạt khỏi kỳ thi vì không đủ tiền mua nguyên liệu. Cậu dùng kỹ thuật đã học để cứu mẻ phôi bị bỏ đi, giao hàng trước hạn và nhận quyền dự thi. Chương sau cậu có quyền chọn đối thủ. Chỉ phát hiện mẻ phôi còn dùng được thì chưa tính là thắng.
+- Đưa diễn biến vào `beat_summary`. Đánh dấu `is_payoff: true` trong kế hoạch canon khi định trả nút. Sau khi đọc lại văn bản, ghi giá trị thực vào sự kiện `chapter_pacing` mỗi chương. Khi chấm `payoff_balance`, chỉ ra hành động và kết quả cụ thể, kể cả khi kết chương còn treo.
+- Từ chương 3, `check-canon` cảnh báo `SANG_VAN_PAYOFF_DUE` nếu hai chương trước và kế hoạch hiện tại đều chưa trả nút. Thiếu dữ liệu hai chương trước sẽ báo `PACING_HISTORY_GAP` khi chương hiện tại chưa dự kiến trả nút. Đây là nhắc nhở dựa trên nhãn do người viết khai báo, không đo cảm xúc độc giả.
+
 ## CLI Quick Reference
+
+Use separate beat and canon files. From chapter 2 onward, pass the previous markdown to include its last 1,200 characters. The beat file must contain the current chapter number and a non-empty `beat_summary`. Strict critic saves require non-empty markdown matching the report number for standard `chuong-NNN.md` filenames.
+
 ```bash
 python3 -m longform.cli init story.sqlite3 --title "Ten Sach" --genre xianxia
 python3 -m longform.cli migrate-from-json story.sqlite3 theo-doi/world-state.json
 python3 -m longform.cli check-arc dan-y/dan-y-arc-1.md
-python3 -m longform.cli check-beat story.sqlite3 plan.json
-python3 -m longform.cli check-canon story.sqlite3 plan.json
+python3 -m longform.cli check-beat story.sqlite3 beat-031.json
+python3 -m longform.cli check-canon story.sqlite3 canon-031.json
 python3 -m longform.cli meta-set story.sqlite3 glossary_lock "Cảnh giới A->B; Nhân vật A=ông ta; Lão B=lão; Nhân vật chính=hắn"
-python3 -m longform.cli context-pack story.sqlite3 --chapter 31 --chars luc-tram-chu --recall "So Gia Pha"
+python3 -m longform.cli context-pack story.sqlite3 --chapter 31 --previous-md chuong-030.md --beat-json beat-031.json --chars luc-tram-chu --recall "So Gia Pha"
 python3 -m longform.cli style-check chuong-031.md --ancient --strict
 python3 -m longform.cli check-boundaries chuong/
 python3 -m longform.cli cross-repeats chuong/
@@ -34,7 +48,7 @@ python3 -m longform.cli export-snapshot story.sqlite3 --out theo-doi/world-state
 - **6-field Arc Outline (`check-arc`)**: every `dan-y-arc-*.md` (>=80 words) must specify `Mục tiêu`, `Phản diện`, `Bàn tay vàng`, `Cảnh giới`, `Bản đồ`, and `Payoff` / `Cao trào`.
 - **Ancient & quality checks (`style-check --ancient --strict`)**: flags modern narration pronouns (`anh`/`cô ấy`...), anachronisms (`dầu máy`, `ô tô`, `xi măng`...), office register (`kế hoạch`, `phân công`, `thông tin`...), **4th-wall/edit leaks (`META_TEXT`: `ch.25`, `như đã kể`, `chương 4` outside title)**, **adjacent stutters (`STUTTER_TYPO`: `lá lá`, `linh linh`, `ấu ấu`)**, mid-sentence caps (`MID_SENTENCE_CAP`: `, Nàng`), **raw JSON day labels (`RAW_DAY_LABEL`: `Sáng ngày sáu`, `Đêm ngày mười ba` — use natural phrasing like *sáng hôm sau*, *hai ngày sau*)**, **editorial checklist leaks (`CHECKLIST_LEAK`)**, **intra-chapter backward/repeated timeline jumps (`TIMELINE_JUMP_BACK`)**, and **intra-chapter duplicate/stitched paragraph beats (`DUPLICATE_PARAGRAPH_BEAT`)**. `--strict` exits `2` on `META_TEXT`, `ANACHRONISM`, `STUTTER_TYPO`, `TIMELINE_JUMP_BACK`, and `DUPLICATE_PARAGRAPH_BEAT`.
 - **Cross-chapter boundary echo gate (`check-boundaries`)**: exits `2` when the closing sentence(s) of ch.N are echoed verbatim or near-verbatim (`>= 0.70` bigram overlap) at the start of ch.N+1.
-- **Canon math & countdown checks (`check-canon` + L2)**: supports optional `planned_spend: [{char_id, amount, note}]` (blocks **`INSUFFICIENT_BALANCE`** exit `2` when `balance < amount`) and checks open `pending_commitments.due_day` against `story_day` (warns **`COMMITMENT_OVERDUE_DAY`**). `context-pack` L2 prints **`Current Story Day`** and exact **`due in Xd` / `OVERDUE`** countdowns.
+- **Canon math & countdown checks (`check-canon` + L2)**: supports optional `planned_spend: [{char_id, amount, note}]` (blocks **`INSUFFICIENT_BALANCE`** exit `2` when `balance < sum(amount) per character`) and checks open `pending_commitments.due_day` against `story_day` (warns **`COMMITMENT_OVERDUE_DAY`**). `context-pack` L2 prints **`Current Story Day`** and exact **`due in Xd` / `OVERDUE`** countdowns.
 - **Habit ticks (`habit-report`)**: catches overused props/catchphrases across chapters (e.g., `gõ nhịp`, `cười hiền`, `tiền trao cháo múc`, `nửa chiếc bánh`, and balance checkoff tics like `ghi nhớ rồi gạt đi`, `không đếm lại`).
 - **Static Canon & Pronoun Lock (`--glossary-lock` / `meta-set`)**: injected into `context-pack` L0 (realm hierarchy, power/mark rules, and per-character third-person pronouns like `Nhân vật A=ông ta`, `Lão B=lão`, `NVC=hắn`). Keep examples genre-neutral to avoid cross-story bleed. Also supports `voice_card.pronoun`. L0 also enforces single-pass chronology, fragmentary subtext in echoed/overheard voices, fresh chapter openings, and canon math checks before bids/purchases.
 - **Dynamic Commitments & Sliding-Window Avoid Repeating (`commitment_add`/`commitment_done`, `avoid_repeat_add`)**: surfaced in `context-pack` L2 so deferred payments/promises aren't dropped and recent props/catchphrases/scene types are banned for the next 3–5 chapters.

@@ -44,6 +44,10 @@ VALID_EVENT_TYPES = (
 )
 
 SCHEMA_SQL = [
+    """CREATE TABLE IF NOT EXISTS chapter_reviews(
+        chapter INTEGER PRIMARY KEY, digest TEXT NOT NULL, packet TEXT NOT NULL,
+        seed TEXT UNIQUE, due INTEGER, paid TEXT UNIQUE
+    )""",
     """CREATE TABLE IF NOT EXISTS meta(
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL
@@ -201,7 +205,7 @@ def _slug(raw: str, prefix: str = "e") -> str:
 def open_story_db(db_path: str | Path, *, read_only: bool = False):
     p = Path(db_path)
     if read_only:
-        conn = sqlite3.connect(p.as_uri() + "?mode=ro", uri=True)
+        conn = sqlite3.connect(p.resolve().as_uri() + "?mode=ro", uri=True)
     else:
         p.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(str(p))
@@ -761,3 +765,10 @@ def export_world_state_snapshot(db: sqlite3.Connection) -> dict:
         "relations": rels,
         "open_threads": threads,
     }
+
+
+def uses_sang_van(db: sqlite3.Connection) -> bool:
+    """Optional pacing profile, independent of the setting/genre."""
+    return db.execute(
+        "SELECT 1 FROM meta WHERE key='pacing_profile' AND value='sang-van'"
+    ).fetchone() is not None
