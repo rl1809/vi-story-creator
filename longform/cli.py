@@ -21,7 +21,7 @@ from .story_db import (
     rebuild_projections,
     upsert_summary,
 )
-from .style_metrics import analyze_chapter_prose
+from .style_metrics import analyze_chapter_prose, find_cross_chapter_repeats
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -64,6 +64,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_sm = sub.add_parser("style-check")
     p_sm.add_argument("chapter_md")
+    p_sm.add_argument("--ancient", action="store_true", help="Flag modern narration pronouns ('anh', etc.)")
+
+    p_xr = sub.add_parser("cross-repeats")
+    p_xr.add_argument("chapters_dir")
+    p_xr.add_argument("--n", type=int, default=5)
+    p_xr.add_argument("--min-chapters", type=int, default=3)
+    p_xr.add_argument("--limit", type=int, default=20)
 
     p_cr = sub.add_parser("critic-save")
     p_cr.add_argument("db")
@@ -91,9 +98,21 @@ def _csv(val: str) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     a = build_parser().parse_args(argv)
     if a.cmd == "style-check":
-        res = analyze_chapter_prose(Path(a.chapter_md).read_text(encoding="utf-8"))
+        res = analyze_chapter_prose(Path(a.chapter_md).read_text(encoding="utf-8"), ancient=a.ancient)
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return 0
+    if a.cmd == "cross-repeats":
+        import re
+
+        cdir = Path(a.chapters_dir)
+        chapters = {}
+        for fp in sorted(cdir.glob("chuong-*.md")):
+            m = re.search(r"(\d+)", fp.stem)
+            if m:
+                chapters[int(m.group(1))] = fp.read_text(encoding="utf-8")
+        hits = find_cross_chapter_repeats(chapters, n=a.n, min_chapters=a.min_chapters, limit=a.limit)
+        print(json.dumps({"ok": not hits, "chapters_scanned": len(chapters), "repeats": hits}, ensure_ascii=False, indent=2))
+        return 3 if hits else 0
     if a.cmd == "init":
         with open_story_db(a.db) as db:
             init_db(db, title=a.title, genre=a.genre)

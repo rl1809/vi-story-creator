@@ -15,6 +15,7 @@ from longform import (
     append_event,
     assemble_context_pack,
     export_world_state_snapshot,
+    find_cross_chapter_repeats,
     init_db,
     migrate_from_world_state_json,
     open_story_db,
@@ -235,6 +236,46 @@ class TestLongformEngine(unittest.TestCase):
             self.assertLessEqual(pack["estimated_tokens"], 8000)
             self.assertIn("Sổ Gia Phả Lục Gia", pack["markdown"])
             self.assertIn("f001", pack["markdown"])
+
+    def test_ancient_pronoun_cross_repeats_and_rubber_stamp_critic(self):
+        prose = (
+            "Anh bước ra sân dược điền. Anh mở sổ kiểm tra. Anh ngồi xuống ghế gỗ.\n\n"
+            '"Tiểu nhân đã ghi đủ," hắn nói.'
+        )
+        m_mod = analyze_chapter_prose(prose, ancient=False)
+        m_anc = analyze_chapter_prose(prose, ancient=True)
+        self.assertNotIn("MODERN_NARRATION_PRONOUN", m_mod["flags"])
+        self.assertIn("MODERN_NARRATION_PRONOUN", m_anc["flags"])
+        self.assertEqual(m_anc["modern_narration_pronouns"], 3)
+
+        repeats = find_cross_chapter_repeats(
+            {
+                1: "Hắn dừng ở mép vết nứt rồi thở ra. Tay đặt lên đầu gối.",
+                2: "Gió thổi qua khe đá, hắn dừng ở mép vết nứt thật lâu.",
+                3: "Đêm xuống, tay đặt lên đầu gối, dừng ở mép vết nứt không nói.",
+            },
+            n=5,
+            min_chapters=3,
+        )
+        phrases = {r["phrase"] for r in repeats}
+        self.assertIn("dừng ở mép vết nứt", phrases)
+
+        rubber = {
+            "chapter": 1,
+            "pass": True,
+            "scores": {"pacing": 4, "prose": 4, "continuity": 5, "voice": 4},
+            "issues": [{"quote": "Một câu tổng kết", "fix_hint": "Chấp nhận được, giữ được vì hợp mạch"}],
+            "model": "muse",
+        }
+        res_rubber = validate_critic_report(rubber)
+        self.assertFalse(res_rubber["ok"])
+        self.assertTrue(any("rationalizes" in e for e in res_rubber["errors"]))
+
+        rubber_note = {
+            **rubber,
+            "issues": [{"quote": "Một câu tổng kết", "fix_hint": "Chấp nhận được", "severity": "note"}],
+        }
+        self.assertTrue(validate_critic_report(rubber_note)["ok"])
 
 
 if __name__ == "__main__":

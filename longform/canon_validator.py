@@ -8,11 +8,17 @@ Exit codes / severities:
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 
 DEFAULT_ENDING_COOLDOWN_CH = 3
 DEFAULT_MOTIF_COOLDOWN_CH = 30
 MAX_OVERDUE_THREADS_WARN = 3
+
+RUBBER_STAMP_RE = re.compile(
+    r"(?:chấp nhận được|giữ được vì|giữ nguyên|không cần sửa|tạm chấp nhận)",
+    re.IGNORECASE | re.UNICODE,
+)
 
 
 def validate_chapter_plan(
@@ -197,8 +203,14 @@ def validate_critic_report(report: dict) -> dict:
         for idx, it in enumerate(issues):
             if not isinstance(it, dict) or not str(it.get("quote") or "").strip():
                 errors.append(f"issues[{idx}] must include a non-empty verbatim `quote`")
-            if not isinstance(it, dict) or not str(it.get("fix_hint") or "").strip():
+            hint = str(it.get("fix_hint") or "").strip() if isinstance(it, dict) else ""
+            if not hint:
                 errors.append(f"issues[{idx}] must include a non-empty `fix_hint`")
+            elif report.get("pass") is True and RUBBER_STAMP_RE.search(hint) and it.get("severity", "warn") != "note":
+                errors.append(
+                    f"issues[{idx}] fix_hint rationalizes keeping a flaw ('{hint[:40]}...'); "
+                    "either fix the draft or mark severity='note'"
+                )
     if report.get("pass") is True and isinstance(scores, dict):
         low = [k for k, v in scores.items() if isinstance(v, (int, float)) and float(v) < 3.0]
         if low:

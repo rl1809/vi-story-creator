@@ -35,6 +35,11 @@ DEFAULT_SLOP_PHRASES = (
     "thời gian như ngừng trôi",
 )
 
+MODERN_NARRATION_PRONOUN_RE = re.compile(
+    r"(?<!\w)(?:anh ấy|cô ấy|cậu ấy|chị ấy|anh)(?!\w)",
+    re.IGNORECASE | re.UNICODE,
+)
+
 
 def _moving_avg_ttr(words: list[str], window: int = 100) -> float:
     if not words:
@@ -53,6 +58,7 @@ def analyze_chapter_prose(
     *,
     slop_phrases: tuple[str, ...] = DEFAULT_SLOP_PHRASES,
     mattr_window: int = 100,
+    ancient: bool = False,
 ) -> dict:
     raw = str(text or "").strip()
     words = [w.lower() for w in WORD_RE.findall(raw)]
@@ -129,6 +135,14 @@ def analyze_chapter_prose(
     if dialogue_ratio < 0.08 and word_count >= 500:
         flags.append("LOW_DIALOGUE")
 
+    modern_narration_pronouns = 0
+    if ancient:
+        narration = DIALOGUE_RE.sub(" ", raw)
+        modern_narration_pronouns = len(MODERN_NARRATION_PRONOUN_RE.findall(narration))
+        if modern_narration_pronouns >= 3:
+            penalty += min(10.0, modern_narration_pronouns * 0.25)
+            flags.append("MODERN_NARRATION_PRONOUN")
+
     return {
         "word_count": word_count,
         "dist2": round(dist2, 4),
@@ -136,8 +150,34 @@ def analyze_chapter_prose(
         "burstiness": round(burstiness, 4),
         "dialogue_ratio": round(dialogue_ratio, 4),
         "avg_paragraph_words": round(avg_para_words, 1),
+        "modern_narration_pronouns": modern_narration_pronouns,
         "slop_hits": slop_hits,
         "top_repeated_4grams": top_4g,
         "slop_score": round(min(100.0, penalty), 1),
         "flags": flags,
     }
+
+
+def find_cross_chapter_repeats(
+    chapters: dict[int, str],
+    *,
+    n: int = 5,
+    min_chapters: int = 3,
+    limit: int = 20,
+) -> list[dict]:
+    """Find exact n-grams appearing in at least `min_chapters` distinct chapters."""
+    gram_chapters: dict[str, set[int]] = {}
+    for ch_num, raw in sorted(chapters.items()):
+        words = [w.lower() for w in WORD_RE.findall(str(raw or ""))]
+        if len(words) < n:
+            continue
+        seen = {" ".join(words[i : i + n]) for i in range(len(words) - n + 1)}
+        for gram in seen:
+            gram_chapters.setdefault(gram, set()).add(int(ch_num))
+    hits = [
+        {"phrase": gram, "count": len(chs), "chapters": sorted(chs)}
+        for gram, chs in gram_chapters.items()
+        if len(chs) >= min_chapters
+    ]
+    hits.sort(key=lambda x: (-x["count"], x["phrase"]))
+    return hits[:limit]

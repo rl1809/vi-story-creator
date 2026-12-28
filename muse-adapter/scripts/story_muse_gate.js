@@ -160,9 +160,12 @@ function resolveProject(args) {
 function bookConfig(project) {
   const file = path.join(project, "thiet-lap/dinh-vi-the-loai.md");
   const text = exists(file) ? readText(file) : "";
+  const EMPTY_PACK_VALUES = new Set(["không chọn", "không", "chưa chọn", "none", "null", "n/a", "na", "-"]);
   const pick = (label) => {
     const match = text.match(new RegExp(`^-\\s*${label}:\\s*(.+)$`, "mi"));
-    return match ? match[1].trim() : null;
+    if (!match) return null;
+    const value = match[1].trim();
+    return EMPTY_PACK_VALUES.has(value.toLowerCase()) ? null : value;
   };
   const ratingRaw = pick("Mức trưởng thành") || "R1";
   const ratingMatch = ratingRaw.match(/R([0-4])/i);
@@ -297,15 +300,24 @@ function adultChecks(project, file) {
       );
     }
   }
-  // Rà logic tình tiết và đồng bộ xưng hô (bài học rà soát Chương 1 Trường Sinh).
+  // Rà logic tình tiết và đồng bộ xưng hô (bài học rà soát Chương 1 Trường Sinh + cụm 1-10 Nứt Mạch).
   const ancient = /co-dai|lich-su/.test(config.setting_pack || "");
   const modernPronouns = ancient ? (text.match(/["“][^"”]*\btôi\b[^"”]*["”]/g) || []).length : 0;
+  const narrationOnly = text.replace(/["“][^"”\n]*["”]/g, " ");
+  const modernNarrationHits = ancient
+    ? (narrationOnly.match(/(?<![\p{L}])(?:anh ấy|cô ấy|cậu ấy|chị ấy|anh)(?![\p{L}])/gu) || []).length
+    : 0;
+  const pronounNotes = [];
+  if (modernPronouns > 0) pronounNotes.push(`thoại dùng "tôi" ${modernPronouns} chỗ`);
+  if (modernNarrationHits >= 3) {
+    pronounNotes.push(`lời kể cổ đại dùng đại từ hiện đại ("anh"/...) ${modernNarrationHits} chỗ; cân nhắc hắn/y/tên riêng`);
+  }
   checks.push(
     check(
       "pronoun-register",
-      modernPronouns === 0,
-      modernPronouns
-        ? `Bối cảnh cổ đại nhưng thoại dùng "tôi" ${modernPronouns} chỗ; rà xưng hô ta/ngươi/tiểu nhân`
+      pronounNotes.length === 0,
+      pronounNotes.length
+        ? `Xưng hô lệch bối cảnh cổ đại: ${pronounNotes.join("; ")}`
         : "Xưng hô hợp bối cảnh",
       "warning",
     ),
@@ -431,11 +443,24 @@ function status(args) {
     .filter(Number.isInteger);
   const outlines = listFiles(path.join(project, "dan-y"), /^dan-y-chuong-.*\.md$/);
   const tracking = exists(path.join(project, "theo-doi/_tracking-state.json"));
+  const sqliteTracking = exists(path.join(project, "theo-doi/story.sqlite3"));
+  const hasTracking = tracking || sqliteTracking;
   const sentinel = exists(path.join(project, ".story-muse.json"));
   const checks = [
     check("project", exists(project), `Sách: ${project}`),
     check("sentinel", sentinel, sentinel ? "Đã có dấu hiệu Muse" : "Chưa có .story-muse.json", "warning"),
-    check("tracking", tracking, tracking ? "Tracking đã khởi tạo" : "Tracking chưa khởi tạo", "warning"),
+    check(
+      "tracking",
+      hasTracking,
+      sqliteTracking
+        ? tracking
+          ? "Tracking đã khởi tạo (SQLite + legacy JSON)"
+          : "Tracking đã khởi tạo (SQLite-first)"
+        : tracking
+          ? "Tracking đã khởi tạo"
+          : "Tracking chưa khởi tạo",
+      "warning",
+    ),
   ];
   const nextChapter = chapterNumbers.length ? Math.max(...chapterNumbers) + 1 : 1;
   return finish(args, {
@@ -445,7 +470,8 @@ function status(args) {
     chapters_written: chapterNumbers,
     next_chapter: nextChapter,
     outline_files: outlines,
-    tracking_initialized: tracking,
+    tracking_initialized: hasTracking,
+    tracking_mode: sqliteTracking ? "sqlite" : tracking ? "legacy-json" : "none",
     checks,
     notes: [
       `Chương đã chốt trong chuong/: ${chapterNumbers.length}`,
@@ -532,7 +558,18 @@ function preflight(args) {
   checks.push(check("outline", outlineOk, outlineMessage));
 
   const trackingState = path.join(project, "theo-doi/_tracking-state.json");
-  if (exists(trackingState)) {
+  const sqliteDb = path.join(project, "theo-doi/story.sqlite3");
+  if (exists(sqliteDb)) {
+    checks.push(
+      check(
+        "tracking",
+        true,
+        exists(trackingState)
+          ? "Tracking SQLite-first (khuyến nghị bỏ _tracking-state.json trùng lặp)"
+          : "Tracking SQLite-first (theo-doi/story.sqlite3)",
+      ),
+    );
+  } else if (exists(trackingState)) {
     const tracking = run(
       "node",
       [
@@ -558,7 +595,7 @@ function preflight(args) {
         "tracking",
         false,
         chapter === 1
-          ? "Tracking chưa khởi tạo; cần khởi tạo Chương 0 trước khi commit Chương 1"
+          ? "Tracking chưa khởi tạo; chạy longform.cli init story.sqlite3 hoặc tracking legacy trước khi commit Chương 1"
           : "Tracking chưa khởi tạo nhưng đã qua Chương 1",
         chapter === 1 ? "warning" : "blocking",
       ),
@@ -827,7 +864,7 @@ function audit(args) {
   checks.push(
     check("sequence", missing.length === 0, missing.length ? `Thiếu chương: ${missing.join(", ")}` : "Dãy chương liên tục", "warning"),
   );
-  const recent = chapters.slice(-5);
+  const recent = chapters.slice(-10);
   const gramCounts = new Map();
   for (const { name } of recent) {
     const words = readText(path.join(project, "chuong", name))
@@ -836,17 +873,20 @@ function audit(args) {
       .split(/\s+/)
       .filter(Boolean);
     const seen = new Set();
-    for (let i = 0; i + 6 <= words.length; i += 1) seen.add(words.slice(i, i + 6).join(" "));
+    for (let i = 0; i + 5 <= words.length; i += 1) seen.add(words.slice(i, i + 5).join(" "));
     for (const gram of seen) gramCounts.set(gram, (gramCounts.get(gram) || 0) + 1);
   }
-  const repeated = [...gramCounts.entries()].filter(([, n]) => n >= 3).slice(0, 5);
+  const repeated = [...gramCounts.entries()]
+    .filter(([, n]) => n >= 3)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8);
   checks.push(
     check(
       "cross-chapter-repetition",
       repeated.length === 0,
       repeated.length
-        ? `Cụm 6 từ lặp ở từ 3 chương gần nhất: ${repeated.map(([g]) => `"${g}"`).join("; ")}`
-        : "Không thấy cụm 6 từ lặp ở từ 3 chương gần nhất",
+        ? `Cụm 5 từ lặp ở từ 3 chương gần nhất: ${repeated.map(([g, n]) => `"${g}" (x${n}ch)`).join("; ")}`
+        : "Không thấy cụm 5 từ lặp ở từ 3 chương gần nhất",
       "warning",
     ),
   );

@@ -16,7 +16,7 @@ from .story_db import (
     search_summaries,
     upsert_summary,
 )
-from .style_metrics import analyze_chapter_prose
+from .style_metrics import analyze_chapter_prose, find_cross_chapter_repeats
 
 __all__ = [
     "VALID_EVENT_TYPES",
@@ -25,6 +25,7 @@ __all__ = [
     "assemble_context_pack",
     "est_tokens",
     "export_world_state_snapshot",
+    "find_cross_chapter_repeats",
     "init_db",
     "migrate_from_world_state_json",
     "open_story_db",

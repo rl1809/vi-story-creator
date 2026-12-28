@@ -219,3 +219,52 @@ test("audit giả lập 100 chương bắt phục bút quá hạn và nhân vậ
   assert.ok(result.json.checks.some((c) => c.id === "ledger-overdue" && !c.ok));
   assert.ok(result.json.checks.some((c) => c.id === "character-absence" && !c.ok));
 });
+
+test("bookConfig bỏ qua 'không chọn' và status/preflight nhận tracking SQLite-first", () => {
+  const { stories, book } = tempStories();
+  fs.mkdirSync(path.join(book, "theo-doi"), { recursive: true });
+  fs.writeFileSync(
+    path.join(book, "thiet-lap/dinh-vi-the-loai.md"),
+    "# Định vị\n\n- Gói bối cảnh tham chiếu: trung-quoc-co-dai\n- Gói trưởng thành tham chiếu: không chọn\n- Mức trưởng thành: R1\n",
+  );
+  fs.writeFileSync(path.join(book, "theo-doi/story.sqlite3"), "");
+  fs.writeFileSync(
+    path.join(book, "dan-y/dan-y-chuong-002.md"),
+    "# Dàn ý\n\n## Cảnh 1\n- Mục tiêu: kiểm tra\n- Xung đột: nhẹ\n- Kết quả: đạt\n",
+  );
+  const st = runGate(["status", "--json", "--stories", stories, "--repo", REPO]);
+  assert.equal(st.json.tracking_initialized, true);
+  assert.equal(st.json.tracking_mode, "sqlite");
+
+  const pf = runGate(["preflight", "--chapter", "2", "--json", "--stories", stories, "--repo", REPO]);
+  const adult = pf.json.checks.find((c) => c.id === "adult-pack");
+  const tracking = pf.json.checks.find((c) => c.id === "tracking");
+  assert.equal(adult.ok, true, pf.stdout + pf.stderr);
+  assert.equal(tracking.ok, true, pf.stdout + pf.stderr);
+  assert.match(tracking.message, /SQLite-first/);
+});
+
+test("postflight cảnh báo đại từ hiện đại trong lời kể cổ đại và audit bắt 5-gram chéo", () => {
+  const { stories, book } = tempStories();
+  fs.writeFileSync(
+    path.join(book, "thiet-lap/dinh-vi-the-loai.md"),
+    "# Định vị\n\n- Gói bối cảnh tham chiếu: trung-quoc-co-dai\n- Mức trưởng thành: R1\n",
+  );
+  const samples = [
+    "# Chương 1\n\nAnh mở sổ. Anh bước ra. Anh đứng nhìn trời, tay đặt lên đầu gối.\n\n\"Tiểu nhân đã rõ.\"\n",
+    "# Chương 2\n\nHôm sau gió nổi lớn ngoài sân kho, hắn lặng im, tay đặt lên đầu gối.\n",
+    "# Chương 3\n\nĐêm khuya bên bếp lửa tàn, người tạp dịch mệt mỏi, tay đặt lên đầu gối.\n",
+  ];
+  for (let n = 1; n <= 3; n += 1) {
+    fs.writeFileSync(path.join(book, `chuong/chuong-00${n}.md`), samples[n - 1]);
+  }
+  const post = runGate(["postflight", "--chapter", "1", "--json", "--stories", stories, "--repo", REPO]);
+  const pronoun = post.json.checks.find((c) => c.id === "pronoun-register");
+  assert.equal(pronoun.ok, false, post.stdout + post.stderr);
+  assert.match(pronoun.message, /đại từ hiện đại/);
+
+  const aud = runGate(["audit", "--json", "--stories", stories, "--repo", REPO]);
+  const rep = aud.json.checks.find((c) => c.id === "cross-chapter-repetition");
+  assert.equal(rep.ok, false, aud.stdout + aud.stderr);
+  assert.match(rep.message, /tay đặt lên đầu gối/);
+});
