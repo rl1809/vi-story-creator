@@ -604,6 +604,33 @@ function preflight(args) {
 
   checks.push(...configChecks(project).checks);
 
+  const arcFiles = listFiles(path.join(project, "dan-y"), /^dan-y-arc-.*\.md$/);
+  if (arcFiles.length) {
+    const arcBody = readText(path.join(project, "dan-y", arcFiles[0]));
+    const arcLow = arcBody.toLowerCase();
+    const arcWords = (arcBody.match(/\p{L}+/gu) || []).length;
+    const pillars = [
+      ["Mục tiêu", /mục tiêu|muc tieu/],
+      ["Phản diện", /phản diện|phan dien|đối thủ/],
+      ["Bàn tay vàng", /bàn tay vàng|ban tay vang|cơ chế cốt lõi|kim thủ chỉ/],
+      ["Cảnh giới", /cảnh giới|canh gioi|đột phá|dot pha|thực lực/],
+      ["Bản đồ", /bản đồ|ban do|không gian|khong gian|địa bàn/],
+      ["Payoff", /payoff|cao trào|cao trao|kết arc|ket arc|phần thưởng/],
+    ];
+    const missingPillars = pillars.filter(([, re]) => !re.test(arcLow)).map(([name]) => name);
+    const arcOk = arcWords >= 80 && missingPillars.length === 0;
+    checks.push(
+      check(
+        "arc-outline-depth",
+        arcOk,
+        arcOk
+          ? `Dàn ý Arc đủ 6 trụ cột (${arcWords} từ)`
+          : `Dàn ý Arc còn mỏng (${arcWords} từ)${missingPillars.length ? `; thiếu: ${missingPillars.join(", ")}` : ""}`,
+        "warning",
+      ),
+    );
+  }
+
   const chapterFile = path.join(project, `chuong/chuong-${padded(chapter)}.md`);
   if (exists(chapterFile)) {
     checks.push(

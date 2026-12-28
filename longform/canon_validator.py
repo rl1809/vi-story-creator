@@ -14,11 +14,38 @@ import sqlite3
 DEFAULT_ENDING_COOLDOWN_CH = 3
 DEFAULT_MOTIF_COOLDOWN_CH = 30
 MAX_OVERDUE_THREADS_WARN = 3
+MAX_LEDGER_STREAK = 2
+
+VALID_CONFLICT_TYPES = (
+    "ledger",
+    "cultivation",
+    "alchemy",
+    "combat",
+    "mystery",
+    "social",
+    "survival",
+    "exploration",
+)
+REQUIRED_CRAFT_SCORES = ("pacing", "prose", "continuity", "voice", "hook", "payoff_balance")
+
+ARC_OUTLINE_SECTIONS = (
+    ("goal", r"mục tiêu|muc tieu", "Mục tiêu chính của Arc"),
+    ("antagonist", r"phản diện|phan dien|đối thủ", "Phản diện / đối thủ có động cơ thật"),
+    ("golden_finger", r"bàn tay vàng|ban tay vang|cơ chế cốt lõi|kim thủ chỉ", "Tiến hóa bàn tay vàng / cơ chế cốt lõi"),
+    ("realm", r"cảnh giới|canh gioi|đột phá|dot pha|thực lực", "Mốc cảnh giới / đột phá"),
+    ("map", r"bản đồ|ban do|không gian|khong gian|địa bàn", "Bản đồ / không gian mở rộng"),
+    ("payoff", r"payoff|cao trào|cao trao|kết arc|ket arc|phần thưởng", "Cao trào & payoff cuối Arc"),
+)
 
 RUBBER_STAMP_RE = re.compile(
     r"(?:chấp nhận được|giữ được vì|giữ nguyên|không cần sửa|tạm chấp nhận)",
     re.IGNORECASE | re.UNICODE,
 )
+
+
+def _has_table(db: sqlite3.Connection, table: str) -> bool:
+    row = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone()
+    return bool(row)
 
 
 def validate_chapter_plan(
@@ -33,6 +60,10 @@ def validate_chapter_plan(
     ending_tag: str = "",
     opening_new_major_thread: bool = False,
     is_flashback: bool = False,
+    conflict_type: str = "",
+    is_payoff: bool = False,
+    uses_golden_finger: bool = False,
+    max_ledger_streak: int = MAX_LEDGER_STREAK,
     ending_cooldown_ch: int = DEFAULT_ENDING_COOLDOWN_CH,
     motif_cooldown_ch: int = DEFAULT_MOTIF_COOLDOWN_CH,
     max_overdue_threads: int = MAX_OVERDUE_THREADS_WARN,
@@ -153,6 +184,53 @@ def validate_chapter_plan(
             overdue_ids=[r["thread_id"] for r in overdue],
         )
 
+    # 7. Story-craft pacing: conflict diversity, payoff cadence, golden-finger activity
+    ctype = str(conflict_type or "").strip().lower()
+    if ctype and ctype not in VALID_CONFLICT_TYPES:
+        add("warn", "UNKNOWN_CONFLICT_TYPE", f"conflict_type '{ctype}' not in {VALID_CONFLICT_TYPES}")
+    if _has_table(db, "chapter_pacing"):
+        recent_p = db.execute(
+            "SELECT chapter, conflict_type, is_payoff, uses_golden_finger FROM chapter_pacing WHERE chapter < ? ORDER BY chapter DESC LIMIT 9",
+            (int(chapter),),
+        ).fetchall()
+        if ctype == "ledger":
+            streak = 0
+            for r in recent_p:
+                if r["conflict_type"] == "ledger":
+                    streak += 1
+                else:
+                    break
+            if streak >= int(max_ledger_streak):
+                add(
+                    "block", "LEDGER_MONOTONY",
+                    f"Already {streak} consecutive 'ledger' chapter(s) before ch.{chapter}; pivot to cultivation/mystery/combat/survival/social",
+                    streak=streak,
+                )
+        elif ctype:
+            streak = 0
+            for r in recent_p:
+                if r["conflict_type"] == ctype:
+                    streak += 1
+                else:
+                    break
+            if streak >= 3:
+                add(
+                    "warn", "CONFLICT_MONOTONY",
+                    f"Already {streak} consecutive '{ctype}' chapters before ch.{chapter}; consider rotating conflict type",
+                    streak=streak,
+                )
+        if int(chapter) >= 10 and int(chapter) % 10 == 0 and len(recent_p) >= 9:
+            if not is_payoff and not any(r["is_payoff"] for r in recent_p):
+                add(
+                    "warn", "MISSING_CLUSTER_PAYOFF",
+                    f"No payoff chapter in ch.{int(chapter)-9}..{int(chapter)-1}; deliver a clear win/reward in ch.{chapter}",
+                )
+            if not uses_golden_finger and not any(r["uses_golden_finger"] for r in recent_p):
+                add(
+                    "warn", "FROZEN_GOLDEN_FINGER",
+                    f"Golden finger unused across ch.{int(chapter)-9}..{int(chapter)-1}; weave it into ch.{chapter}",
+                )
+
     blocks = [x for x in issues if x["severity"] == "block"]
     warns = [x for x in issues if x["severity"] == "warn"]
     exit_code = 2 if blocks else (3 if warns else 0)
@@ -181,7 +259,57 @@ def check_negative_balances(db: sqlite3.Connection) -> list[dict]:
     ]
 
 
-def validate_critic_report(report: dict) -> dict:
+def validate_arc_outline(md_text: str, *, min_words: int = 80) -> dict:
+    """Validate that an Arc outline (50ch) has real plot depth across 6 required pillars."""
+    raw = str(md_text or "").strip()
+    low = raw.lower()
+    words = len(re.findall(r"\w+", raw, re.UNICODE))
+    missing = []
+    for key, pattern, label in ARC_OUTLINE_SECTIONS:
+        if not re.search(pattern, low, re.UNICODE):
+            missing.append({"key": key, "label": label})
+    errors = []
+    if words < min_words:
+        errors.append(f"arc outline too thin ({words} words < {min_words})")
+    if missing:
+        errors.append("missing sections: " + ", ".join(m["label"] for m in missing))
+    return {"ok": not errors, "words": words, "missing": missing, "errors": errors, "exit_code": 0 if not errors else 2}
+
+
+def pacing_report(db: sqlite3.Connection) -> dict:
+    """Summarize conflict diversity, max ledger streak, payoff & golden-finger cadence."""
+    if not _has_table(db, "chapter_pacing"):
+        return {"chapters_tracked": 0, "distribution": {}, "max_ledger_streak": 0, "payoff_chapters": [], "golden_finger_chapters": []}
+    rows = db.execute("SELECT * FROM chapter_pacing ORDER BY chapter").fetchall()
+    dist: dict[str, int] = {}
+    payoffs = []
+    gf = []
+    max_ledger = 0
+    cur_ledger = 0
+    for r in rows:
+        ct = r["conflict_type"] or "unset"
+        dist[ct] = dist.get(ct, 0) + 1
+        if ct == "ledger":
+            cur_ledger += 1
+            max_ledger = max(max_ledger, cur_ledger)
+        else:
+            cur_ledger = 0
+        if r["is_payoff"]:
+            payoffs.append(r["chapter"])
+        if r["uses_golden_finger"]:
+            gf.append(r["chapter"])
+    ledger_share = round(dist.get("ledger", 0) / max(1, len(rows)), 3)
+    return {
+        "chapters_tracked": len(rows),
+        "distribution": dist,
+        "ledger_share": ledger_share,
+        "max_ledger_streak": max_ledger,
+        "payoff_chapters": payoffs,
+        "golden_finger_chapters": gf,
+    }
+
+
+def validate_critic_report(report: dict, *, strict_craft: bool = False) -> dict:
     """Validate structured `critic_report.json` — forbids empty/rubber-stamp PASS."""
     errors = []
     if not isinstance(report, dict):
@@ -196,6 +324,10 @@ def validate_critic_report(report: dict) -> dict:
         for k, v in scores.items():
             if not isinstance(v, (int, float)) or isinstance(v, bool) or not (1 <= float(v) <= 5):
                 errors.append(f"score '{k}' must be numeric in [1, 5]")
+        if strict_craft:
+            missing_scores = [k for k in REQUIRED_CRAFT_SCORES if k not in scores]
+            if missing_scores:
+                errors.append(f"strict craft mode requires scores: {', '.join(missing_scores)}")
     issues = report.get("issues")
     if not isinstance(issues, list):
         errors.append("issues must be a list")

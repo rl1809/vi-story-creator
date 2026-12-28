@@ -35,6 +35,7 @@ VALID_EVENT_TYPES = (
     "thread_drop",
     "motif_used",
     "chapter_ending",
+    "chapter_pacing",
     "story_day_advance",
     "fact_assert",
 )
@@ -146,6 +147,13 @@ SCHEMA_SQL = [
         issues_json TEXT NOT NULL DEFAULT '[]',
         model TEXT NOT NULL DEFAULT '',
         reviewed_at REAL NOT NULL
+    )""",
+    """CREATE TABLE IF NOT EXISTS chapter_pacing(
+        chapter INTEGER PRIMARY KEY,
+        conflict_type TEXT NOT NULL DEFAULT '',
+        is_payoff INTEGER NOT NULL DEFAULT 0,
+        uses_golden_finger INTEGER NOT NULL DEFAULT 0,
+        note TEXT NOT NULL DEFAULT ''
     )""",
     "CREATE INDEX IF NOT EXISTS idx_events_ch ON events(chapter, scene, seq)",
     "CREATE INDEX IF NOT EXISTS idx_events_type ON events(event_type, chapter)",
@@ -399,11 +407,28 @@ def _apply_event_to_projections(db: sqlite3.Connection, row: sqlite3.Row) -> Non
             "INSERT INTO motif_log(chapter, kind, tag, note) VALUES(?, 'ending', ?, ?)",
             (ch, str(data.get("tag") or subj), str(data.get("note") or "")),
         )
+    elif etype == "chapter_pacing":
+        db.execute(
+            """INSERT INTO chapter_pacing(chapter, conflict_type, is_payoff, uses_golden_finger, note)
+               VALUES(?,?,?,?,?)
+               ON CONFLICT(chapter) DO UPDATE SET
+                 conflict_type=excluded.conflict_type,
+                 is_payoff=excluded.is_payoff,
+                 uses_golden_finger=excluded.uses_golden_finger,
+                 note=excluded.note""",
+            (
+                ch,
+                str(data.get("conflict_type") or subj).strip().lower(),
+                1 if data.get("is_payoff") else 0,
+                1 if data.get("uses_golden_finger") else 0,
+                str(data.get("note") or ""),
+            ),
+        )
 
 
 def rebuild_projections(db: sqlite3.Connection, *, up_to_chapter: int | None = None) -> dict:
     """Deterministically rebuild all materialized projections from append-only `events`."""
-    for tbl in ("entities", "relations", "knowledge", "facts", "open_threads", "motif_log"):
+    for tbl in ("entities", "relations", "knowledge", "facts", "open_threads", "motif_log", "chapter_pacing"):
         db.execute(f"DELETE FROM {tbl}")
     if up_to_chapter is None:
         rows = db.execute("SELECT * FROM events ORDER BY chapter, scene, seq").fetchall()

@@ -40,6 +40,19 @@ MODERN_NARRATION_PRONOUN_RE = re.compile(
     re.IGNORECASE | re.UNICODE,
 )
 
+ANCIENT_ANACHRONISMS = (
+    "dầu máy",
+    "điện thoại",
+    "ô tô",
+    "xe máy",
+    "bóng đèn",
+    "xi măng",
+    "bê tông",
+    "cao su",
+    "nhựa đường",
+    "máy bay",
+)
+
 
 def _moving_avg_ttr(words: list[str], window: int = 100) -> float:
     if not words:
@@ -136,12 +149,20 @@ def analyze_chapter_prose(
         flags.append("LOW_DIALOGUE")
 
     modern_narration_pronouns = 0
+    anachronisms: dict[str, int] = {}
     if ancient:
         narration = DIALOGUE_RE.sub(" ", raw)
         modern_narration_pronouns = len(MODERN_NARRATION_PRONOUN_RE.findall(narration))
         if modern_narration_pronouns >= 3:
             penalty += min(10.0, modern_narration_pronouns * 0.25)
             flags.append("MODERN_NARRATION_PRONOUN")
+        for term in ANCIENT_ANACHRONISMS:
+            cnt = low_raw.count(term)
+            if cnt:
+                anachronisms[term] = cnt
+        if anachronisms:
+            penalty += min(10.0, sum(anachronisms.values()) * 3.0)
+            flags.append("ANACHRONISM")
 
     return {
         "word_count": word_count,
@@ -151,6 +172,7 @@ def analyze_chapter_prose(
         "dialogue_ratio": round(dialogue_ratio, 4),
         "avg_paragraph_words": round(avg_para_words, 1),
         "modern_narration_pronouns": modern_narration_pronouns,
+        "anachronisms": anachronisms,
         "slop_hits": slop_hits,
         "top_repeated_4grams": top_4g,
         "slop_score": round(min(100.0, penalty), 1),

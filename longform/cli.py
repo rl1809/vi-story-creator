@@ -8,7 +8,9 @@ from pathlib import Path
 
 from .bca import assemble_context_pack, pending_rollup_ranges
 from .canon_validator import (
+    pacing_report,
     save_critic_report,
+    validate_arc_outline,
     validate_chapter_plan,
     validate_critic_report,
 )
@@ -76,6 +78,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_cr.add_argument("db")
     p_cr.add_argument("critic_json")
     p_cr.add_argument("--chapter-md", default="")
+    p_cr.add_argument("--strict-craft", action="store_true", help="Require 6 scores including hook & payoff_balance")
+
+    p_arc = sub.add_parser("check-arc")
+    p_arc.add_argument("arc_md")
+    p_arc.add_argument("--min-words", type=int, default=80)
+
+    p_pc = sub.add_parser("pacing-report")
+    p_pc.add_argument("db")
 
     p_su = sub.add_parser("summary-put")
     p_su.add_argument("db")
@@ -165,9 +175,18 @@ def main(argv: list[str] | None = None) -> int:
             )
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return 0
+    if a.cmd == "check-arc":
+        res = validate_arc_outline(Path(a.arc_md).read_text(encoding="utf-8"), min_words=a.min_words)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return int(res["exit_code"])
+    if a.cmd == "pacing-report":
+        with open_story_db(a.db, read_only=True) as db:
+            res = pacing_report(db)
+        print(json.dumps({"ok": True, **res}, ensure_ascii=False, indent=2))
+        return 0
     if a.cmd == "critic-save":
         report = json.loads(Path(a.critic_json).read_text(encoding="utf-8"))
-        chk = validate_critic_report(report)
+        chk = validate_critic_report(report, strict_craft=a.strict_craft)
         if not chk["ok"]:
             print(json.dumps({"ok": False, **chk}, ensure_ascii=False, indent=2))
             return 2

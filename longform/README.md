@@ -12,16 +12,22 @@ Stdlib-only Python engine (`sqlite3` + FTS5) backing `vi-story-creator` without 
 ```bash
 python3 -m longform.cli init story.sqlite3 --title "Ten Sach" --genre xianxia
 python3 -m longform.cli migrate-from-json story.sqlite3 theo-doi/world-state.json
+python3 -m longform.cli check-arc dan-y/dan-y-arc-1.md
 python3 -m longform.cli check-canon story.sqlite3 plan.json
 python3 -m longform.cli context-pack story.sqlite3 --chapter 31 --chars luc-tram-chu --recall "So Gia Pha"
-python3 -m longform.cli style-check chuong-031.md
-python3 -m longform.cli critic-save story.sqlite3 critic-031.json --chapter-md chuong-031.md
+python3 -m longform.cli style-check chuong-031.md --ancient
+python3 -m longform.cli cross-repeats chuong/
+python3 -m longform.cli critic-save story.sqlite3 critic-031.json --chapter-md chuong-031.md --strict-craft
+python3 -m longform.cli pacing-report story.sqlite3
 python3 -m longform.cli emit-events story.sqlite3 --file delta-031.json
 python3 -m longform.cli rollups-pending story.sqlite3 --latest-chapter 30
 python3 -m longform.cli export-snapshot story.sqlite3 --out theo-doi/world-state.json
 ```
 
-## Pacing & Critic Discipline (Pure Muse)
+## Story-Craft, Pacing & Critic Contract (Pure Muse)
+- **70/30 Genre Rule**: max ~30% `ledger` / bookkeeping scenes; >=70% cultivation, alchemy, mystery, combat, survival, exploration, or high-stakes social play.
+- **Anti-monotony gate**: emit `chapter_pacing` (`conflict_type`, `is_payoff`, `uses_golden_finger`) every chapter. `check-canon` blocks **`LEDGER_MONOTONY`** (`>=2` consecutive `ledger` chapters before another `ledger`), warns on `>=3` consecutive same non-ledger conflict, warns **`MISSING_CLUSTER_PAYOFF`** if 0 payoffs per 10 chapters, and warns **`FROZEN_GOLDEN_FINGER`** if golden finger goes unused for 10 chapters.
+- **6-field Arc Outline (`check-arc`)**: every `dan-y-arc-*.md` (>=80 words) must specify `Mục tiêu`, `Phản diện`, `Bàn tay vàng`, `Cảnh giới`, `Bản đồ`, and `Payoff` / `Cao trào`.
+- **Ancient checks (`style-check --ancient`)**: flags modern narration pronouns (`anh`/`cô ấy`...) outside quotes and modern anachronisms (`dầu máy`, `ô tô`, `xi măng`...).
+- **Strict 6-score Critic (`--strict-craft`)**: `pacing`, `prose`, `continuity`, `voice`, **`hook`**, and **`payoff_balance`** (1–5) + verbatim `quote` + actionable `fix_hint` (rationalizing flaws like `"chấp nhận được"` / `"giữ được vì"` is rejected unless `severity: "note"`).
 - Default **1–2 chapters per turn** (explicit opt-in for larger batches).
-- Require complete `init` (style card, character voice cards, 10-chapter cluster outline with ≥2 original divergences from reference tropes, `story.sqlite3`).
-- Every chapter must pass `ledger_validator.py` + `canon_validator.py` + `style_metrics.py` + `critic_report.json` (1–5 scores + verbatim `quote` + `fix_hint`).

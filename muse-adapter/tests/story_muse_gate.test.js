@@ -268,3 +268,20 @@ test("postflight cảnh báo đại từ hiện đại trong lời kể cổ đ�
   assert.equal(rep.ok, false, aud.stdout + aud.stderr);
   assert.match(rep.message, /tay đặt lên đầu gối/);
 });
+
+test("preflight cảnh báo dàn ý Arc mỏng thiếu 6 trụ cột", () => {
+  const { stories, book } = tempStories();
+  fs.writeFileSync(
+    path.join(book, "dan-y/dan-y-arc-1.md"),
+    "# Arc 1\n- 1-10: cắt khẩu phần\n- 11-20: kiểm sổ than\n",
+  );
+  fs.writeFileSync(
+    path.join(book, "dan-y/dan-y-chuong-001.md"),
+    "# Dàn ý\n\n## Cảnh 1\n- Mục tiêu: kiểm tra\n- Xung đột: nhẹ\n- Kết quả: đạt\n",
+  );
+  const pf = runGate(["preflight", "--chapter", "1", "--json", "--stories", stories, "--repo", REPO]);
+  const arc = pf.json.checks.find((c) => c.id === "arc-outline-depth");
+  assert.ok(arc, pf.stdout + pf.stderr);
+  assert.equal(arc.ok, false);
+  assert.match(arc.message, /thiếu:/);
+});

@@ -150,6 +150,23 @@ def assemble_context_pack(
             l2_parts.append(f"- Endings banned (last {ending_cooldown_ch}ch): {', '.join(recent_ends)}")
         if recent_motifs:
             l2_parts.append(f"- Motifs on cooldown (last {motif_cooldown_ch}ch): {', '.join(recent_motifs)}")
+
+    has_pacing = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='chapter_pacing'").fetchone()
+    if has_pacing:
+        p_rows = db.execute(
+            "SELECT chapter, conflict_type, is_payoff, uses_golden_finger FROM chapter_pacing WHERE chapter < ? ORDER BY chapter DESC LIMIT 10",
+            (ch,),
+        ).fetchall()
+        if p_rows:
+            last5 = ", ".join(f"ch.{r['chapter']}:{r['conflict_type']}" for r in reversed(p_rows[:5]))
+            last_pay = next((r["chapter"] for r in p_rows if r["is_payoff"]), None)
+            last_gf = next((r["chapter"] for r in p_rows if r["uses_golden_finger"]), None)
+            l2_parts.append("### Pacing Heartbeat (70% tiên hiệp / 30% đời thường)")
+            l2_parts.append(f"- Recent conflicts: {last5}")
+            l2_parts.append(
+                f"- Last payoff: {'ch.' + str(last_pay) if last_pay else 'NONE in last 10ch!'} | "
+                f"Last golden finger: {'ch.' + str(last_gf) if last_gf else 'NONE in last 10ch!'}"
+            )
     l2 = _trim_to_budget("\n".join(l2_parts), int(max_tokens * 0.30))
 
     # L3: Hierarchical Arc/Cluster/Volume Summaries + FTS5 Deep Recall (~1.6k tok cap)

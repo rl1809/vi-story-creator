@@ -19,11 +19,13 @@ from longform import (
     init_db,
     migrate_from_world_state_json,
     open_story_db,
+    pacing_report,
     pending_rollup_ranges,
     rebuild_projections,
     save_critic_report,
     search_summaries,
     upsert_summary,
+    validate_arc_outline,
     validate_chapter_plan,
     validate_critic_report,
 )
@@ -276,6 +278,70 @@ class TestLongformEngine(unittest.TestCase):
             "issues": [{"quote": "Một câu tổng kết", "fix_hint": "Chấp nhận được", "severity": "note"}],
         }
         self.assertTrue(validate_critic_report(rubber_note)["ok"])
+
+    def test_story_craft_pacing_arc_outline_and_anachronism(self):
+        # 1. Thin arc outline fails; rich 6-pillar outline passes
+        thin = "# Arc 1\n- 1-10: cắt khẩu phần\n- 11-20: kiểm sổ\n"
+        self.assertFalse(validate_arc_outline(thin)["ok"])
+        rich = (
+            "# Arc 1: Phá Kén Thanh Khê\n"
+            "- Mục tiêu: giành suất Dược Đường chính thức và bảo vệ hộp kim của mẹ.\n"
+            "- Phản diện: chấp sự kiểm sổ lạnh lùng cùng kẻ ngầm gây vụ sập lò mười một năm trước.\n"
+            "- Bàn tay vàng: mối vá sống trong mạch nứt, mở tầng đầu của hộp kim khâu mạch và hé cơ chế khóa ký ức.\n"
+            "- Cảnh giới: từ phàm nhân mạch nứt đặt chân lại Luyện Khí tầng một ở cuối arc.\n"
+            "- Bản đồ: mở rộng từ dược điền ra phường thị đêm, hắc thị linh tơ và khe núi dược thú.\n"
+            "- Payoff cuối arc: cứu người giữa hiểm cảnh bằng tay nghề vá mạch, ăn trọn vị thế mới và phần thưởng lớn.\n"
+        )
+        self.assertTrue(validate_arc_outline(rich)["ok"])
+
+        # 2. Pacing anti-monotony + payoff + frozen golden finger + BCA heartbeat
+        dbp = self._mem_db()
+        with open_story_db(dbp) as db:
+            init_db(db, title="CraftTest", genre="xianxia")
+            for ch in range(1, 10):
+                ctype = "ledger" if ch in (8, 9) else "social"
+                append_event(
+                    db, chapter=ch, event_type="chapter_pacing",
+                    payload={"conflict_type": ctype, "is_payoff": False, "uses_golden_finger": False},
+                )
+            rebuild_projections(db)
+
+            # 3rd consecutive ledger is BLOCKED
+            chk_led = validate_chapter_plan(db, chapter=10, conflict_type="ledger")
+            self.assertEqual(chk_led["exit_code"], 2)
+            codes = {x["code"] for x in chk_led["issues"]}
+            self.assertIn("LEDGER_MONOTONY", codes)
+            self.assertIn("MISSING_CLUSTER_PAYOFF", codes)
+            self.assertIn("FROZEN_GOLDEN_FINGER", codes)
+
+            # Switching to cultivation + payoff + golden finger clears all warnings
+            chk_ok = validate_chapter_plan(
+                db, chapter=10, conflict_type="cultivation", is_payoff=True, uses_golden_finger=True,
+            )
+            self.assertEqual(chk_ok["exit_code"], 0)
+
+            rep = pacing_report(db)
+            self.assertEqual(rep["max_ledger_streak"], 2)
+            self.assertEqual(rep["chapters_tracked"], 9)
+
+            pack = assemble_context_pack(db, chapter=10)
+            self.assertIn("Pacing Heartbeat", pack["markdown"])
+            self.assertIn("NONE in last 10ch", pack["markdown"])
+
+        # 3. Strict 6-score critic & ancient anachronism check
+        c4 = {
+            "chapter": 1, "pass": True,
+            "scores": {"pacing": 4, "prose": 4, "continuity": 5, "voice": 4},
+            "issues": [{"quote": "abc", "fix_hint": "thay động từ cụ thể hơn"}],
+            "model": "muse",
+        }
+        self.assertFalse(validate_critic_report(c4, strict_craft=True)["ok"])
+        c6 = {**c4, "scores": {**c4["scores"], "hook": 4, "payoff_balance": 4}}
+        self.assertTrue(validate_critic_report(c6, strict_craft=True)["ok"])
+
+        m_ana = analyze_chapter_prose("Trong thùng có kẹp sắt dính dầu máy đen.", ancient=True)
+        self.assertIn("ANACHRONISM", m_ana["flags"])
+        self.assertEqual(m_ana["anachronisms"].get("dầu máy"), 1)
 
 
 if __name__ == "__main__":
