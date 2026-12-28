@@ -47,3 +47,10 @@ Lượt sửa lỗi logic dễ sinh lỗi vá cục bộ. Sau khi sửa, chạy 
 2. Kiểm tra tư thế vật lý xuyên cảnh: đứng/ngồi, cầm/đặt vật, vị trí nhân vật; động tác sót lại từ bản cũ khi trạng thái đã đổi là lỗi chặn.
 3. Lọc câu giải thích luật vượt góc nhìn hiện tại của nhân vật: giới hạn sức mạnh chưa được nhân vật trải nghiệm thì chưa được khẳng định trong lời kể, để dành cho cảnh nhân vật thật sự chạm vào giới hạn đó.
 Đồng thời kiểm tra cliffhanger sau vá: giải pháp vừa duyệt trong chương không được tự giải luôn nguy cơ cuối chương; số tiền, hạn chót bị đòi ở kết chương phải vượt nguồn lực sẵn có hoặc kèm điều kiện mới.
+
+## Định dạng output bắt buộc của critic
+Mỗi lượt critic điền đủ bốn mục, thiếu mục là lượt rà không hợp lệ:
+1. Scan từ khóa cấm: liệt kê cụm giải thích luật, meta-text, ngôn ngữ thiết kế lọt vào chính văn, hoặc ghi Sạch.
+2. Bảng đối chiếu đơn vị và ngày: trích mọi cụm số kèm năm, vụ, quý, tháng, ngày theo thứ tự xuất hiện, kiểm tra quy đổi và nhất quán đơn vị trong cùng cảnh.
+3. Kiểm toán đạo cụ và kích hoạt: mỗi đạo cụ ghi vị trí cũ trong ledger, vị trí mới trong chương, hợp lệ hay không; mỗi luật kích hoạt ghi hành động kích hoạt xảy ra ngay trong cảnh hay không.
+4. Kết luận PASS chỉ khi mọi mục hợp lệ, hoặc REVISE kèm danh sách điểm vá cụ thể, cấm vá chèn câu gây lặp đoạn.
