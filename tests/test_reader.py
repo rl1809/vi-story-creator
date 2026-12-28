@@ -9,6 +9,7 @@ from longform import (LOGIC_AUDIT_KEYS, BEAT_AUDIT_KEYS, REQUIRED_CRAFT_SCORES,
                       assemble_context_pack, open_story_db, validate_arc_outline)
 from longform.cli import main
 from longform.craft import LENSES
+from longform.chronology import check_lifespans
 from longform.genres import PACKS, suggest
 
 SPEC = dict(lenses=["drama", "mystery"], promise="Bí mật gia đình", reader_test="Ai đang che giấu ai?",
@@ -93,6 +94,14 @@ class Review(unittest.TestCase):
             self.assertIn("Từ chối ký hợp đồng", ctx)
             self.assertIn("Trả nhà", ctx)
         self.assertIn("commitment", str(self.call("audit-book", None, "--count", "1")["warnings"]))
+
+    def test_historical_actions(self):
+        limits = {"abc": {"born": 1960, "died": 2003, "aliases": ["ông Hòa", "bố em"]}}
+        for phrase, year in [("Năm hai nghìn lẻ sáu, bố em xin nghỉ.", 2006),
+                             ("Năm 1959, ông Hòa đi xa.", 1959),
+                             ("Năm một nghìn chín trăm năm mươi mốt, ông Hòa về.", 1951)]:
+            self.assertEqual(check_lifespans(phrase, limits)[0]["year"], year)
+        self.assertEqual(check_lifespans("Năm 2003, bố em xin nghỉ.", limits), [])
 
     def test_serial_and_hash(self):
         path = self.submit(1)

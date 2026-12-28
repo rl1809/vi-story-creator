@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from . import craft
+from .chronology import check_lifespans
 from .canon_validator import (validate_beat_plan, validate_chapter_plan, validate_critic_report,
                               save_critic_report, check_negative_balances)
 from .craft import require
@@ -74,11 +75,11 @@ def finalize(db, path, packet):
     save_critic_report(db, critic, metrics=metrics)
     db.execute("INSERT INTO chapter_reviews VALUES(?,?,?,?,?,?)",
                (n, digest, json.dumps(packet, ensure_ascii=False), beat.get("seed"), beat.get("due"), beat.get("paid")))
-    return {"chapter": n, "sha256": digest, "warnings": design["warnings"] + check["issues"] +
+    return {"chapter": n, "sha256": digest, "warnings": check_lifespans(text, spec.get("lifespans", {})) + design["warnings"] + check["issues"] +
             metrics["flags"] + check_negative_balances(db)}
 
 
-def audit(db, directory: Path, count):
+def audit(db, directory: Path, count, *, lifespans=None):
     require(count > 0, "expected count > 0")
     rows = db.execute("SELECT * FROM chapter_reviews ORDER BY chapter").fetchall()
     require([r["chapter"] for r in rows] == list(range(1, count+1)), "missing or extra reviews")
@@ -92,6 +93,8 @@ def audit(db, directory: Path, count):
     for row in rows:
         n = row["chapter"]
         text, stamp = read_chapter(directory / f"chuong-{n:03d}.md")
+        for hit in check_lifespans(text, lifespans if lifespans is not None else spec.get("lifespans", {})):
+            warnings.append({"chapter": n, **hit})
         require(stamp == row["digest"], f"changed after review: {n}")
         packet = json.loads(row["packet"])
         beat = packet["beat"]

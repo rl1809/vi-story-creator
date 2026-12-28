@@ -49,6 +49,7 @@ def build_parser() -> argparse.ArgumentParser:
         if name == "audit-book":
             command.add_argument("directory", type=Path)
             command.add_argument("--count", type=int, required=True)
+            command.add_argument("--lifespans", type=Path)
         else:
             command.add_argument("json_file", type=Path)
             if name == "finalize-chapter":
@@ -163,7 +164,8 @@ def main(argv: list[str] | None = None) -> int:
         try:
             with open_story_db(a.db, read_only=a.cmd == "audit-book") as db:
                 if a.cmd == "audit-book":
-                    result = review.audit(db, a.directory, a.count)
+                    limits = json.loads(a.lifespans.read_text(encoding="utf-8")) if a.lifespans else None
+                    result = review.audit(db, a.directory, a.count, lifespans=limits)
                 else:
                     db.execute("BEGIN IMMEDIATE")
                     init_db(db)

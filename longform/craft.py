@@ -34,7 +34,10 @@ def profile(db):
 
 
 def configure(db, spec):
+    from .chronology import check_lifespans
+
     fields(spec, "promise reader_test pressure")
+    check_lifespans("", spec.get("lifespans", {}))
     lenses = spec.get("lenses")
     require(isinstance(lenses, list) and 1 <= len(lenses) <= 3 and
             all(isinstance(k, str) and k in LENSES for k in lenses), f"choose 1–3 of {list(LENSES)}")
@@ -67,6 +70,8 @@ def guide(db, chapter):
     lines = [f"Lời hứa: {spec['promise']} | Độc giả kiểm: {spec['reader_test']}",
              f"Đối lực: {spec['pressure']} | Nhịp trả nút: {spec['payoff_window']} chương"]
     lines.extend(LENSES[k] for k in spec["lenses"])
+    for actor, rule in spec.get("lifespans", {}).items():
+        lines.append(f"Mốc đời {actor}: {rule.get('born', '?')}–{rule.get('died', '?')}")
     for r in outstanding(db, chapter)[:5]:
         lines.append(f"Đã gieo ch.{r['chapter']}, hạn ch.{r['due']}: {r['seed']}")
     previous = history(db, chapter)
