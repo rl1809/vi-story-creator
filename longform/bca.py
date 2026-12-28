@@ -59,7 +59,7 @@ def assemble_context_pack(
         l0_lines.append(f"- Economy Scale: {econ_row['value']}")
     if gloss_row and gloss_row["value"].strip():
         l0_lines.append(f"- Glossary & Pronoun Lock: {gloss_row['value']}")
-    l0_lines.append("- Style Rule: State only the price paid/received in a transaction; leave running totals to SQLite unless the character faces a shortage.")
+    l0_lines.append("- Style Rule: State only the price paid/received in a transaction; leave running totals to SQLite unless the character faces a shortage. Use natural time phrases (not raw day counters like 'Sáng ngày sáu'). Keep 1-line beats for action/tension; group 2-3 sentences per paragraph in dialogue/daily/investigation.")
     l0 = _trim_to_budget("\n".join(l0_lines), int(max_tokens * 0.14))
 
     # L1: Immediate History (last 3 chapters + tail of ch. N-1, ~3k tok cap)
@@ -158,8 +158,11 @@ def assemble_context_pack(
            ORDER BY introduced_ch DESC LIMIT 6""",
         (ch, max(1, ch - 2)),
     ).fetchall()
-    if recent_hooks:
+    open_cnt = db.execute("SELECT count(*) FROM open_threads WHERE status='open'").fetchone()[0]
+    if recent_hooks or open_cnt > 6:
         l2_parts.append("### Unresolved Recent Hooks (Address or Explicitly Defer)")
+        if open_cnt > 6:
+            l2_parts.append(f"- [MYSTERY CAP] {open_cnt} unhinted open threads — hint/resolve existing hooks before adding new major mysteries.")
         for r in recent_hooks:
             l2_parts.append(f"- `{r['thread_id']}` (from ch.{r['introduced_ch']}): {r['title']}")
 

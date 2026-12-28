@@ -86,6 +86,10 @@ REDUPLICATIVE_ALLOW = frozenset({
 
 STUTTER_RE = re.compile(r"\b([a-zA-ZÀ-ỹ]+)\s+\1\b", re.IGNORECASE | re.UNICODE)
 MID_SENTENCE_CAP_RE = re.compile(r",\s+(?:Hắn|Nàng|Ông|Lão|Cậu|Cô|Y)\b", re.UNICODE)
+RAW_DAY_LABEL_RE = re.compile(
+    r"(?<!\w)(?:sáng|chiều|tối|đêm|trưa)\s+ngày\s+(?:\d+|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười(?:\s+(?:một|hai|ba|bốn|lăm|sáu|bảy|tám|chín))?)\b",
+    re.IGNORECASE | re.UNICODE,
+)
 
 
 def _moving_avg_ttr(words: list[str], window: int = 100) -> float:
@@ -234,6 +238,11 @@ def analyze_chapter_prose(
     if mid_sentence_caps:
         flags.append("MID_SENTENCE_CAP")
 
+    # Raw JSON day-counter leaks in narration (e.g. `Sáng ngày sáu`)
+    raw_day_labels = [m.group(0) for m in RAW_DAY_LABEL_RE.finditer(body_no_title)] if ancient else []
+    if raw_day_labels:
+        flags.append("RAW_DAY_LABEL")
+
     return {
         "word_count": word_count,
         "dist2": round(dist2, 4),
@@ -247,6 +256,7 @@ def analyze_chapter_prose(
         "meta_text_hits": meta_text_hits,
         "stutter_typos": stutter_typos,
         "mid_sentence_caps": mid_sentence_caps,
+        "raw_day_labels": raw_day_labels,
         "slop_hits": slop_hits,
         "top_repeated_4grams": top_4g,
         "slop_score": round(min(100.0, penalty), 1),

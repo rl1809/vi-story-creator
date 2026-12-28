@@ -475,6 +475,24 @@ class TestLongformEngine(unittest.TestCase):
         )
         self.assertTrue(any(t["phrase"] == "ghi nhớ rồi gạt đi" and t["total"] == 3 for t in ticks))
 
+        # RAW_DAY_LABEL catches leaked JSON day counters without hitting "sáng ngày mai"
+        raw_res = analyze_chapter_prose("Sáng ngày sáu, hắn rời đi. Đêm ngày mười ba mưa rơi.", ancient=True)
+        self.assertIn("RAW_DAY_LABEL", raw_res["flags"])
+        self.assertEqual(raw_res["raw_day_labels"], ["Sáng ngày sáu", "Đêm ngày mười ba"])
+        nat_res = analyze_chapter_prose("Sáng hôm sau trời tạnh, sáng ngày mai lên đường.", ancient=True)
+        self.assertNotIn("RAW_DAY_LABEL", nat_res["flags"])
+
+        # MYSTERY CAP appears in L2 when > 6 unhinted open threads accumulate
+        dbp2 = self._mem_db()
+        with open_story_db(dbp2) as db:
+            init_db(db, title="MysteryCapTest", genre="xianxia")
+            for i in range(1, 8):
+                append_event(db, chapter=i, event_type="thread_open", subject_id=f"mystery-{i}", payload={"title": f"Bí ẩn {i}"})
+            rebuild_projections(db)
+            pack = assemble_context_pack(db, chapter=8)
+            self.assertIn("[MYSTERY CAP]", pack["markdown"])
+            self.assertIn("natural time phrases", pack["markdown"])
+
 
 if __name__ == "__main__":
     unittest.main()
