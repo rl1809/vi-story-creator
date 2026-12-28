@@ -2,6 +2,27 @@
   "version": 1,
   "groups": [
     {
+      "name": "feedback-loop-reference",
+      "source": "skills/story-long-write/references/feedback-loop.md",
+      "targets": [
+        "skills/story-short-write/references/feedback-loop.md"
+      ]
+    },
+    {
+      "name": "multi-pass-review-reference",
+      "source": "skills/story-long-write/references/multi-pass-review.md",
+      "targets": [
+        "skills/story-short-write/references/multi-pass-review.md"
+      ]
+    },
+    {
+      "name": "self-review-loop-reference",
+      "source": "skills/story-long-write/references/self-review-loop.md",
+      "targets": [
+        "skills/story-short-write/references/self-review-loop.md"
+      ]
+    },
+    {
       "name": "deslop-guide",
       "source": "skills/story-deslop/references/deslop-guide.md",
       "targets": [

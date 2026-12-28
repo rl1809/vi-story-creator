@@ -7,9 +7,10 @@ Nguyên tắc: LLM viết không stable, mục tiêu không phải oneshot ngon 
 1. **Draft**: viết nháp theo dàn ý, canon DB lát cắt, sổ continuity, văn phong sách. Chấp nhận nháp có lỗi.
 2. **Review song song theo khía cạnh** (mỗi reviewer chỉ nhìn một khía cạnh, không biết kết luận của reviewer khác, trích dẫn đoạn văn làm bằng chứng):
    - `canon-continuity`: mâu thuẫn canon DB, đếm ngày/tuổi/số liệu/thang giá, đạo cụ vị trí cất, người chết/kiến thức nhân vật, đường tin.
-   - `logic-causality`: nhân quả, động cơ phản diện/cấp trên, bằng chứng, vật lý cảnh hành động, luật bàn tay vàng, POV.
+   - `logic-causality`: nhân quả, động cơ của phía đối lập hoặc giới hạn hoàn cảnh, bằng chứng, vật lý cảnh hành động, quy luật thế giới, POV.
    - `character-voice`: xưng hô theo cặp, thoại lệch bối cảnh/vị thế, tính cách nhất quán, quan hệ chênh giai cấp có nền.
-   - `structure-pacing`: lặp khuôn mẫu chương/cảnh kết, nhịp mỏng, cảnh bị kể lướt, móc đầu/kết chương, bàn tay vàng ngủ yên, phục bút bị quên.
+   - `reader`: đọc riêng văn bản trước khi xem kế hoạch. Chỉ ra chỗ muốn ngừng đọc, điều người đọc đã có thể tự đoán, quyết định làm đổi cục diện và cái giá trên trang. Đánh giá chuyển biến theo lời hứa của thể loại, kể cả kết buồn hoặc lặng.
+   - `structure-pacing`: lặp khuôn mẫu chương/cảnh kết, nhịp mỏng, cảnh bị kể lướt, móc đầu/kết chương, lời hứa độc giả bị bỏ quên, phục bút bị quên.
    - `prose-deslop`: mùi AI, lặp cụm/câu, đoạn vụn, khẩu hiệu lặp, chi tiết đời sống lặp (món ăn, màu áo), vỡ bức tường thứ tư.
 3. **Gộp lỗi**: tổng biên dedupe lỗi trùng giữa các reviewer, phân tầng chặn cứng / đáng kể / hạt sạn nhỏ. Lỗi không có trích dẫn bằng chứng thì loại.
 4. **Fix**: một lượt sửa duy nhất xử lý chặn cứng + đáng kể; hạt sạn nhỏ sửa nếu rẻ, còn lại ghi sổ nợ biên tập. Sao lưu bản nháp trước sửa.
