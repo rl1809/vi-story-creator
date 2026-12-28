@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-from . import craft, editorial
+from . import craft, editorial, studio
 from .chronology import check_lifespans
 from .canon_validator import (validate_beat_plan, validate_chapter_plan, validate_critic_report,
                               save_critic_report, check_negative_balances)
@@ -54,6 +54,7 @@ def finalize(db, path, packet):
     require(not blocks, sorted(blocks))
     events = packet["events"]
     require(isinstance(events, list), "expected events list")
+    studio.verify_packet(spec, packet, text)
     findings = editorial.preflight(db, spec, packet, text, path.parent)
     findings.extend(editorial.release_cues(spec, n, text))
     for event in events:
@@ -105,6 +106,7 @@ def audit(db, directory: Path, count, *, lifespans=None):
             warnings.append({"chapter": n, **hit})
         require(stamp == row["digest"], f"changed after review: {n}")
         packet = json.loads(row["packet"])
+        studio.verify_packet(spec, packet, text)
         chapters[n], packets[n] = text, packet
         warnings.extend(editorial.release_cues(spec, n, text))
         reading.extend(editorial.prose_flags(n, text, lifespans if lifespans is not None else spec.get("lifespans", {})))
