@@ -6,7 +6,7 @@ metadata: {"openclaw":{"source":"https://github.com/rl1809/vi-story-creator"}}
 ---
 # story-review: Thẩm định bản thảo đa góc nhìn kiểu tổng biên tập (chỉ chẩn đoán, không sửa)
 
-Với sách dài mới dùng SQLite, đọc [quy trình theo trải nghiệm độc giả](../../longform/READER.md) trong repo trước khi thiết kế, viết hoặc duyệt chương. Chỉ đọc hồ sơ và kết quả audit-book để thẩm định, không sửa dữ liệu sách.
+Với sách dài mới dùng SQLite, đọc [quy trình theo trải nghiệm độc giả](../../longform/READER.md) trong repo trước khi thiết kế, viết hoặc duyệt chương. Khi có blind-pack, đọc riêng văn bản trong doc và ghi nhận xét trước khi xem hồ sơ, điểm cũ hay kết quả audit-book. Giữ nguyên bản thảo và dữ liệu sách.
 
 > Phiên bản: đọc trước `agents_version` trong `.story-deployed` ở gốc dự án. Khi khác `agents_version: 51` (thiếu / không phải số nguyên / nhỏ hơn hoặc lớn hơn 51), **vẫn kiểm tra vai trò của môi trường hiện tại và spawn bình thường**, chỉ nhắc một câu dễ hiểu trong mục "Lần này thẩm định thế nào" (<51 nhắc chạy `$story-setup` rồi mở phiên mới, ZCode cập nhật plugin trước; >51 nhắc thêm cập nhật `vi-story-creator` trước, đừng dùng bản cũ hạ cấp ghi đè). Nhắc phiên bản không kích hoạt hạ cấp.
 

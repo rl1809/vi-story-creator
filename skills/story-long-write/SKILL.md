@@ -6,7 +6,7 @@ metadata: {"openclaw":{"source":"https://github.com/rl1809/vi-story-creator"}}
 ---
 # story-long-write: Viết tiểu thuyết mạng dài tập
 
-Với sách dài mới dùng SQLite, đọc [quy trình theo trải nghiệm độc giả](../../longform/READER.md) trong repo trước khi thiết kế, viết hoặc duyệt chương. Dùng profile-set, finalize-chapter và audit-book. Chọn nhịp và tiêu chí theo từng sách.
+Với sách dài mới dùng SQLite, đọc [quy trình theo trải nghiệm độc giả](../../longform/READER.md) trong repo trước khi thiết kế, viết hoặc duyệt chương. Bật `editorial` cho sách mới, dùng profile-set, finalize-chapter, audit-book và blind-pack theo cụm. Chỉ chốt giao khi đã đọc độc lập và kiểm tra --release. Chọn nhịp và tiêu chí theo từng sách.
 
 Hỗ trợ tác giả đi từ khâu lập dự án, dàn ý tập, dàn ý chi tiết chương đến viết đều đặn mỗi ngày để hoàn thành bộ tiểu thuyết mạng dài tập giàu lực cuốn hút, giữ chân độc giả theo đọc.
 

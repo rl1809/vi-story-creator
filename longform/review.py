@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-from . import craft
+from . import craft, editorial
 from .chronology import check_lifespans
 from .canon_validator import (validate_beat_plan, validate_chapter_plan, validate_critic_report,
                               save_critic_report, check_negative_balances)
@@ -54,6 +54,7 @@ def finalize(db, path, packet):
     require(not blocks, sorted(blocks))
     events = packet["events"]
     require(isinstance(events, list), "expected events list")
+    findings = editorial.preflight(db, spec, packet, text, path.parent)
     for event in events:
         require(event.get("chapter") == n and event["event_type"] != "chapter_pacing", "invalid event chapter or pacing")
         craft.fields(event, "evidence_quote")
@@ -71,11 +72,15 @@ def finalize(db, path, packet):
     append_event(db, chapter=n, story_day=canon.get("story_day"), event_type="chapter_pacing",
                  payload={k: canon.get(k) for k in ("conflict_type", "is_payoff", "uses_golden_finger")})
     rebuild_projections(db)
+    deadlines = editorial.due_warnings(db, n, canon.get("story_day"))
+    if spec.get("editorial"):
+        require(not editorial.due_warnings(db, n, canon.get("story_day"), allow_today=True), deadlines)
+    findings.extend(deadlines)
     upsert_summary(db, level="chapter", range_start=n, range_end=n, text=packet["summary"])
     save_critic_report(db, critic, metrics=metrics)
     db.execute("INSERT INTO chapter_reviews VALUES(?,?,?,?,?,?)",
                (n, digest, json.dumps(packet, ensure_ascii=False), beat.get("seed"), beat.get("due"), beat.get("paid")))
-    return {"chapter": n, "sha256": digest, "warnings": check_lifespans(text, spec.get("lifespans", {})) + design["warnings"] + check["issues"] +
+    return {"chapter": n, "sha256": digest, "warnings": findings + check_lifespans(text, spec.get("lifespans", {})) + design["warnings"] + check["issues"] +
             metrics["flags"] + check_negative_balances(db)}
 
 
@@ -88,6 +93,8 @@ def audit(db, directory: Path, count, *, lifespans=None):
     spec = craft.profile(db)
     require(spec, "missing reader contract")
     trail, endings, warnings = [], {}, []
+    chapters, packets, reading, setups = {}, {}, [], {}
+    world = dict(spec.get("initial_state", {}))
     score_history = []
     last_paid = 0
     for row in rows:
@@ -97,7 +104,16 @@ def audit(db, directory: Path, count, *, lifespans=None):
             warnings.append({"chapter": n, **hit})
         require(stamp == row["digest"], f"changed after review: {n}")
         packet = json.loads(row["packet"])
+        chapters[n], packets[n] = text, packet
+        reading.extend(editorial.prose_flags(n, text, lifespans if lifespans is not None else spec.get("lifespans", {})))
+        if spec.get("editorial") or "editor" in packet:
+            warnings.extend({"chapter": n, **w} for w in editorial.check_scene(spec, text, packet["editor"], world))
         beat = packet["beat"]
+        if spec.get("editorial") and row["paid"]:
+            require(row["paid"] in setups, "missing earlier setup")
+            editorial.evidence(chapters[setups[row["paid"]]], packet["editor"]["setup_quote"])
+        if row["seed"]:
+            setups[row["seed"]] = n
         reader = packet["critic"]["reader"]
         craft.check_reader(packet["critic"], text, bool(row["paid"]))
         state = db.execute("""SELECT c.pass, p.is_payoff, s.text FROM critic_reports c
@@ -128,7 +144,8 @@ def audit(db, directory: Path, count, *, lifespans=None):
         warnings.append("Identical reader scores throughout. Re-read the weakest chapter independently.")
     pending = [dict(r) for r in craft.outstanding(db, count+1)]
     warnings.extend(f"Overdue: {r['seed']}" for r in pending if r["due"] <= count)
-    unresolved = db.execute("""SELECT commitment_id, due_ch FROM pending_commitments
-                               WHERE status='open' AND due_ch <= ? ORDER BY due_ch""", (count,))
-    warnings.extend(f"Check open commitment due ch.{r['due_ch']}: {r['commitment_id']}" for r in unresolved)
-    return {"chapters": trail, "pending": pending, "warnings": warnings}
+    warnings.extend(editorial.due_warnings(db, count, packets[count]["canon"].get("story_day")))
+    warnings.extend(editorial.cluster(chapters, packets))
+    if count >= 5 and all(p["critic"]["scores"].get("continuity") == 5 for p in packets.values()):
+        warnings.append("Review continuity independently: uniformly maximum scores")
+    return {"chapters": trail, "pending": pending, "warnings": warnings, "state": world, "reread": reading}

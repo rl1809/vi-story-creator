@@ -8,7 +8,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from . import craft, genres, review
+from . import blind, craft, genres, review
 
 from .bca import assemble_context_pack, pending_rollup_ranges
 from .canon_validator import (
@@ -41,6 +41,15 @@ def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="Longform SQLite story engine (2,000-chapter ready)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
+    read = sub.add_parser("blind-pack")
+    read.add_argument("out", type=Path)
+    read.add_argument("folders", type=Path, nargs="+")
+    read.add_argument("--start", type=int, default=1)
+    read.add_argument("--count", type=int, required=True)
+    compare = sub.add_parser("blind-result")
+    compare.add_argument("out", type=Path)
+    compare.add_argument("report", type=Path)
+    compare.add_argument("--writer", required=True)
     guide = sub.add_parser("genre-guide")
     guide.add_argument("pack", nargs="?", choices=sorted(genres.PACKS))
     for name in ("profile-set", "finalize-chapter", "audit-book"):
@@ -50,6 +59,7 @@ def build_parser() -> argparse.ArgumentParser:
             command.add_argument("directory", type=Path)
             command.add_argument("--count", type=int, required=True)
             command.add_argument("--lifespans", type=Path)
+            command.add_argument("--release", nargs=3, metavar=("PACK", "REPORT", "WRITER"))
         else:
             command.add_argument("json_file", type=Path)
             if name == "finalize-chapter":
@@ -156,6 +166,18 @@ def _csv(val: str) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     a = build_parser().parse_args(argv)
+    if a.cmd in ("blind-pack", "blind-result"):
+        try:
+            if a.cmd == "blind-pack":
+                blind.prepare(a.out, a.folders, a.start, a.count)
+                result = {"directory": str(a.out / "doc")}
+            else:
+                result = blind.evaluate(a.out, json.loads(a.report.read_text(encoding="utf-8")), a.writer)
+        except (KeyError, TypeError, AttributeError, OSError, ValueError) as exc:
+            print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+            return 2
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
     if a.cmd == "genre-guide":
         result = genres.suggest(a.pack) if a.pack else {k: genres.suggest(k) for k in genres.PACKS}
         print(json.dumps(result, ensure_ascii=False, indent=2))
@@ -166,6 +188,10 @@ def main(argv: list[str] | None = None) -> int:
                 if a.cmd == "audit-book":
                     limits = json.loads(a.lifespans.read_text(encoding="utf-8")) if a.lifespans else None
                     result = review.audit(db, a.directory, a.count, lifespans=limits)
+                    if a.release:
+                        pack, path, writer = a.release
+                        report = json.loads(Path(path).read_text(encoding="utf-8"))
+                        result["release"] = blind.release(Path(pack), report, writer, a.directory, a.count, result)
                 else:
                     db.execute("BEGIN IMMEDIATE")
                     init_db(db)

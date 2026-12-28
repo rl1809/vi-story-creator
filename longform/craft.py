@@ -35,9 +35,11 @@ def profile(db):
 
 def configure(db, spec):
     from .chronology import check_lifespans
+    from . import editorial
 
     fields(spec, "promise reader_test pressure")
     check_lifespans("", spec.get("lifespans", {}))
+    editorial.config(spec)
     lenses = spec.get("lenses")
     require(isinstance(lenses, list) and 1 <= len(lenses) <= 3 and
             all(isinstance(k, str) and k in LENSES for k in lenses), f"choose 1–3 of {list(LENSES)}")
@@ -69,6 +71,7 @@ def guide(db, chapter):
         return []
     lines = [f"Lời hứa: {spec['promise']} | Độc giả kiểm: {spec['reader_test']}",
              f"Đối lực: {spec['pressure']} | Nhịp trả nút: {spec['payoff_window']} chương"]
+    from . import editorial
     lines.extend(LENSES[k] for k in spec["lenses"])
     for actor, rule in spec.get("lifespans", {}).items():
         lines.append(f"Mốc đời {actor}: {rule.get('born', '?')}–{rule.get('died', '?')}")
@@ -84,6 +87,7 @@ def guide(db, chapter):
                      " → họ biết thêm gì và bước tiếp theo có cần đổi không?")
         lines.append("Điểm yếu chương trước cần lưu ý: " + reader["weak_spot"])
         lines.append("Đổi cách kết nếu đang lặp: " + ", ".join(p["beat"]["ending"] for p in previous))
+    lines.extend(editorial.guide(db, spec, chapter))
     return lines
 
 
