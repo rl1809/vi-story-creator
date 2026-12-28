@@ -9,6 +9,7 @@ from longform import (LOGIC_AUDIT_KEYS, BEAT_AUDIT_KEYS, REQUIRED_CRAFT_SCORES,
                       assemble_context_pack, open_story_db, validate_arc_outline)
 from longform.cli import main
 from longform.craft import LENSES
+from longform.genres import PACKS, suggest
 
 SPEC = dict(lenses=["drama", "mystery"], promise="Bí mật gia đình", reader_test="Ai đang che giấu ai?",
             pressure="Mẹ muốn giữ nhà", payoff_window=3, ancient=False)
@@ -61,6 +62,22 @@ class Review(unittest.TestCase):
         path.write_text(text)
         self.call("finalize-chapter", data, str(path), fail=fail)
         return path
+
+    def test_every_longform_pack_has_a_usable_reader_question(self):
+        directory = Path(__file__).resolve().parents[1] / "skills/story-long-write/references/genre-styles"
+        self.assertEqual(set(PACKS), {p.stem for p in directory.glob("*.md")})
+        for pack in PACKS:
+            self.call("profile-set", {**SPEC, **suggest(pack)})
+
+    def test_profile_prevents_partial_writes_and_detects_drift(self):
+        self.submit(1)
+        for args in (["meta-set", self.db, "reader_contract", "{}"],
+                     ["emit-events", self.db], ["critic-save", self.db, "missing.json"]):
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(main(args), 2)
+        with open_story_db(self.db) as db:
+            db.execute("DELETE FROM chapter_pacing")
+        self.call("audit-book", None, "--count", "1", fail=True)
 
     def test_serial_and_hash(self):
         path = self.submit(1)

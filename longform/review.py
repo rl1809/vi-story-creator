@@ -78,13 +78,30 @@ def audit(db, directory: Path, count):
     require([r["chapter"] for r in rows] == list(range(1, count+1)), "missing or extra reviews")
     require({p.name for p in directory.glob("chuong-*.md")} == {f"chuong-{n:03d}.md" for n in range(1, count+1)},
             "missing or extra chapters")
+    spec = craft.profile(db)
+    require(spec, "missing reader contract")
     trail, endings, warnings = [], {}, []
+    score_history = []
+    last_paid = 0
     for row in rows:
         n = row["chapter"]
         text, stamp = read_chapter(directory / f"chuong-{n:03d}.md")
         require(stamp == row["digest"], f"changed after review: {n}")
         packet = json.loads(row["packet"])
         beat = packet["beat"]
+        reader = packet["critic"]["reader"]
+        craft.check_reader(packet["critic"], text, bool(row["paid"]))
+        state = db.execute("""SELECT c.pass, p.is_payoff, s.text FROM critic_reports c
+            JOIN chapter_pacing p ON p.chapter=c.chapter
+            JOIN summaries s ON s.level='chapter' AND s.range_start=c.chapter AND s.range_end=c.chapter
+            WHERE c.chapter=?""", (n,)).fetchone()
+        require(state and state["pass"] and state["is_payoff"] == bool(row["paid"])
+                and state["text"] == packet["summary"], f"review state diverged: {n}")
+        score_history.append(reader["scores"])
+        if row["paid"]:
+            last_paid = n
+        if n - last_paid == spec["payoff_window"]:
+            warnings.append(f"No recorded payoff through chapter {n} since {last_paid}")
         trail.append({"chapter": n, "words": len(text.split()), "emotion": [beat["emotion_in"], beat["emotion_out"]],
                       "choice": beat["choice"], "response": beat["response"], "paid": row["paid"],
                       "weak_spot": packet["critic"]["reader"]["weak_spot"]})
@@ -95,6 +112,8 @@ def audit(db, directory: Path, count):
                 warnings.append(f"Repeated closing image {endings[phrase]} → {n}: {phrase}")
                 break
             endings[phrase] = n
+    if count >= 3 and all(scores == score_history[0] for scores in score_history):
+        warnings.append("Identical reader scores throughout. Re-read the weakest chapter independently.")
     pending = [dict(r) for r in craft.outstanding(db, count+1)]
     warnings.extend(f"Overdue: {r['seed']}" for r in pending if r["due"] <= count)
     return {"chapters": trail, "pending": pending, "warnings": warnings}

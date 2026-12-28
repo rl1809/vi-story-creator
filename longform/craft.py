@@ -41,6 +41,8 @@ def configure(db, spec):
     for key in ("ancient", "golden_finger"):
         require(type(spec.get(key, False)) is bool, f"{key} must be boolean")
     require(type(spec.get("payoff_window")) is int and spec["payoff_window"] > 0, "invalid payoff_window")
+    require(profile(db) or not db.execute("SELECT 1 FROM events WHERE chapter>0 LIMIT 1").fetchone(),
+            "profile-set requires a new book; replay existing chapters into a fresh database")
     require(not db.execute("SELECT 1 FROM chapter_reviews LIMIT 1").fetchone() or profile(db) == spec,
             "cannot silently replace a reviewed book's contract")
     db.execute("INSERT OR REPLACE INTO meta VALUES('reader_contract',?)", (json.dumps(spec, ensure_ascii=False),))

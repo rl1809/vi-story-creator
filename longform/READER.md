@@ -4,6 +4,8 @@
 
 ## Hồ sơ và dàn ý
 
+Chạy `python3 -m longform.cli genre-guide hinh-su-pha-an-trinh-tham` để xem góc đọc và câu hỏi biên tập mẫu cho gói đã chọn. Bỏ tên gói để xem toàn bộ 38 gợi ý. Viết lại câu hỏi theo tình huống riêng của sách.
+
 Ví dụ tệp thiet-lap/doc-gia.json
 
 ```json

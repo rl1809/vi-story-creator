@@ -4,11 +4,11 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import sys
 import sqlite3
-
-from . import craft, review
+import sys
 from pathlib import Path
+
+from . import craft, genres, review
 
 from .bca import assemble_context_pack, pending_rollup_ranges
 from .canon_validator import (
@@ -41,6 +41,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="Longform SQLite story engine (2,000-chapter ready)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
+    guide = sub.add_parser("genre-guide")
+    guide.add_argument("pack", nargs="?", choices=sorted(genres.PACKS))
     for name in ("profile-set", "finalize-chapter", "audit-book"):
         command = sub.add_parser(name)
         command.add_argument("db")
@@ -153,6 +155,10 @@ def _csv(val: str) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     a = build_parser().parse_args(argv)
+    if a.cmd == "genre-guide":
+        result = genres.suggest(a.pack) if a.pack else {k: genres.suggest(k) for k in genres.PACKS}
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
     if a.cmd in ("profile-set", "finalize-chapter", "audit-book"):
         try:
             with open_story_db(a.db, read_only=a.cmd == "audit-book") as db:
@@ -172,6 +178,15 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         print(json.dumps({"ok": True, **result}, ensure_ascii=False, indent=2))
         return 0
+    if a.cmd == "meta-set" and a.key.strip() == "reader_contract":
+        print(json.dumps({"ok": False, "error": "use profile-set to configure the reader contract"}))
+        return 2
+    if (a.cmd in ("emit-events", "critic-save", "migrate-from-json") or
+            (a.cmd == "summary-put" and a.level == "chapter")) and Path(a.db).is_file():
+        with open_story_db(a.db, read_only=True) as db:
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='meta'").fetchone() and craft.profile(db):
+                print(json.dumps({"ok": False, "error": "use finalize-chapter for books with a reader contract"}))
+                return 2
     if a.cmd == "style-check":
         res = analyze_chapter_prose(Path(a.chapter_md).read_text(encoding="utf-8"), ancient=a.ancient)
         print(json.dumps(res, ensure_ascii=False, indent=2))
@@ -315,13 +330,7 @@ def main(argv: list[str] | None = None) -> int:
             if number and int(number[1]) != report["chapter"]:
                 chk["ok"] = False
                 chk["errors"].append("critic chapter differs from markdown filename")
-        ancient = True
-        if Path(a.db).is_file():
-            with open_story_db(a.db, read_only=True) as db:
-                if db.execute("SELECT 1 FROM sqlite_master WHERE name='meta'").fetchone():
-                    spec = craft.profile(db)
-                    ancient = spec is None or spec.get("ancient", False)
-        metrics = analyze_chapter_prose(ch_text, ancient=ancient) if ch_text is not None else {}
+        metrics = analyze_chapter_prose(ch_text, ancient=True) if ch_text is not None else {}
         if chk["ok"] and a.strict_craft and report.get("pass") is True and ch_text is not None:
             hard_flags = [f for f in metrics.get("flags", []) if f in STRICT_BLOCK_FLAGS]
             if hard_flags:
