@@ -25,7 +25,9 @@ from .story_db import (
     upsert_summary,
 )
 from .style_metrics import (
+    STRICT_BLOCK_FLAGS,
     analyze_chapter_prose,
+    find_boundary_echo,
     find_cross_chapter_repeats,
     find_habit_ticks,
 )
@@ -95,6 +97,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_ht.add_argument("chapters_dir")
     p_ht.add_argument("--min-total", type=int, default=8)
 
+    p_be = sub.add_parser("check-boundaries")
+    p_be.add_argument("chapters_dir")
+    p_be.add_argument("--min-words", type=int, default=4)
+    p_be.add_argument("--threshold", type=float, default=0.70)
+
     p_cr = sub.add_parser("critic-save")
     p_cr.add_argument("db")
     p_cr.add_argument("critic_json")
@@ -132,7 +139,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "style-check":
         res = analyze_chapter_prose(Path(a.chapter_md).read_text(encoding="utf-8"), ancient=a.ancient)
         print(json.dumps(res, ensure_ascii=False, indent=2))
-        if a.strict and any(f in res["flags"] for f in ("META_TEXT", "ANACHRONISM", "STUTTER_TYPO")):
+        if a.strict and any(f in res["flags"] for f in STRICT_BLOCK_FLAGS):
             return 2
         return 0
     if a.cmd == "cross-repeats":
@@ -159,6 +166,18 @@ def main(argv: list[str] | None = None) -> int:
         hits = find_habit_ticks(chapters, min_total=a.min_total)
         print(json.dumps({"ok": not hits, "chapters_scanned": len(chapters), "ticks": hits}, ensure_ascii=False, indent=2))
         return 3 if hits else 0
+    if a.cmd == "check-boundaries":
+        import re
+
+        cdir = Path(a.chapters_dir)
+        chapters = {}
+        for fp in sorted(cdir.glob("chuong-*.md")):
+            m = re.search(r"(\d+)", fp.stem)
+            if m:
+                chapters[int(m.group(1))] = fp.read_text(encoding="utf-8")
+        hits = find_boundary_echo(chapters, min_words=a.min_words, overlap_threshold=a.threshold)
+        print(json.dumps({"ok": not hits, "chapters_scanned": len(chapters), "echoes": hits}, ensure_ascii=False, indent=2))
+        return 2 if hits else 0
     if a.cmd == "init":
         with open_story_db(a.db) as db:
             init_db(db, title=a.title, genre=a.genre)
@@ -238,15 +257,22 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if a.cmd == "critic-save":
         report = json.loads(Path(a.critic_json).read_text(encoding="utf-8"))
+        ch_text = Path(a.chapter_md).read_text(encoding="utf-8") if a.chapter_md else None
         chk = validate_critic_report(
             report,
             strict_craft=a.strict_craft,
             require_logic_audit=a.require_logic_audit,
+            chapter_text=ch_text,
         )
+        metrics = analyze_chapter_prose(ch_text, ancient=True) if ch_text is not None else {}
+        if a.strict_craft and report.get("pass") is True and ch_text is not None:
+            hard_flags = [f for f in metrics.get("flags", []) if f in STRICT_BLOCK_FLAGS]
+            if hard_flags:
+                chk["ok"] = False
+                chk["errors"].append(f"cannot mark pass=true while chapter has blocking style flags: {', '.join(hard_flags)}")
         if not chk["ok"]:
             print(json.dumps({"ok": False, **chk}, ensure_ascii=False, indent=2))
             return 2
-        metrics = analyze_chapter_prose(Path(a.chapter_md).read_text(encoding="utf-8")) if a.chapter_md else {}
         with open_story_db(a.db) as db:
             init_db(db)
             save_critic_report(db, report, metrics=metrics)

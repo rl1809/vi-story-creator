@@ -60,6 +60,8 @@ def assemble_context_pack(
     if gloss_row and gloss_row["value"].strip():
         l0_lines.append(f"- Glossary & Pronoun Lock: {gloss_row['value']}")
     l0_lines.append("- Style Rule: State only the price paid/received in a transaction; leave running totals to SQLite unless the character faces a shortage. Use natural time phrases (not raw day counters like 'Sáng ngày sáu'). Keep 1-line beats for action/tension; group 2-3 sentences per paragraph in dialogue/daily/investigation.")
+    l0_lines.append("- Stitch & Chronology Rule: Write each chapter strictly forward in one pass — never jump back to morning/noon after afternoon/evening unless explicitly framed as a flashback, never repeat a purchase/wound-dressing/meal/announcement beat twice, and open without echoing the previous chapter's final line verbatim.")
+    l0_lines.append("- Subtext & Canon Math Rule: Keep echoed/overheard/past voices fragmentary and sensory (never let them read out full names, places, motives, and culprits as exposition). Before any bid/purchase, check `bal` in L2; compute realm-tier gaps and countdown days/locations strictly from L2.")
     l0 = _trim_to_budget("\n".join(l0_lines), int(max_tokens * 0.14))
 
     # L1: Immediate History (last 3 chapters + tail of ch. N-1, ~3k tok cap)
@@ -82,6 +84,9 @@ def assemble_context_pack(
     l2_parts = ["## L2 · Active World State (Targeted Subgraph)"]
     max_day_row = db.execute("SELECT MAX(story_day) FROM events WHERE chapter < ? AND story_day IS NOT NULL", (ch,)).fetchone()
     cur_day = max_day_row[0] if max_day_row else None
+    if cur_day is not None:
+        day_s = int(cur_day) if cur_day == int(cur_day) else round(cur_day, 1)
+        l2_parts.append(f"- Current Story Day (end of ch.{ch - 1}): day {day_s}")
     ent_cols = {r[1] for r in db.execute("PRAGMA table_info(entities)").fetchall()}
     has_lsd = "last_seen_day" in ent_cols
     if chars:
@@ -200,13 +205,23 @@ def assemble_context_pack(
     has_cmt = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='pending_commitments'").fetchone()
     if has_cmt:
         cmts = db.execute(
-            """SELECT commitment_id, text, due_ch, amount_note FROM pending_commitments
-               WHERE status='open' ORDER BY COALESCE(due_ch, 999999), introduced_ch LIMIT 10""",
+            """SELECT commitment_id, text, due_ch, due_day, amount_note FROM pending_commitments
+               WHERE status='open' ORDER BY COALESCE(due_ch, 999999), COALESCE(due_day, 999999), introduced_ch LIMIT 10""",
         ).fetchall()
         if cmts:
             l2_parts.append("### Pending Commitments (Promises / Deferred Payments / Appointments)")
             for r in cmts:
-                due = f"due ch.{r['due_ch']}" if r["due_ch"] is not None else "open"
+                parts = []
+                if r["due_ch"] is not None:
+                    parts.append(f"due ch.{r['due_ch']}")
+                if r["due_day"] is not None:
+                    if cur_day is not None:
+                        rem = r["due_day"] - cur_day
+                        rem_s = int(rem) if rem == int(rem) else round(rem, 1)
+                        parts.append(f"OVERDUE by {-rem_s}d" if rem < 0 else f"due in {rem_s}d")
+                    else:
+                        parts.append(f"due day {r['due_day']}")
+                due = ", ".join(parts) if parts else "open"
                 amt = f" [{r['amount_note']}]" if r["amount_note"] else ""
                 l2_parts.append(f"- `{r['commitment_id']}` ({due}){amt}: {r['text']}")
 

@@ -80,6 +80,7 @@ def validate_chapter_plan(
     conflict_type: str = "",
     is_payoff: bool = False,
     uses_golden_finger: bool = False,
+    planned_spend: list[dict] | None = None,
     max_ledger_streak: int = MAX_LEDGER_STREAK,
     ending_cooldown_ch: int = DEFAULT_ENDING_COOLDOWN_CH,
     motif_cooldown_ch: int = DEFAULT_MOTIF_COOLDOWN_CH,
@@ -248,6 +249,32 @@ def validate_chapter_plan(
                     f"Golden finger unused across ch.{int(chapter)-9}..{int(chapter)-1}; weave it into ch.{chapter}",
                 )
 
+    # 8. Planned spend vs current balance (blocks impossible bids/purchases)
+    for sp in planned_spend or []:
+        cid = str(sp.get("char_id") or "")
+        amt = sp.get("amount")
+        if not cid or not isinstance(amt, (int, float)) or isinstance(amt, bool):
+            continue
+        row = db.execute("SELECT name, balance FROM entities WHERE id=? AND kind='character'", (cid,)).fetchone()
+        if row and float(row["balance"]) < float(amt):
+            add(
+                "block", "INSUFFICIENT_BALANCE",
+                f"Character '{row['name']}' ({cid}) has balance {row['balance']} < planned spend {amt} ({sp.get('note') or ''})",
+                char_id=cid, balance=row["balance"], planned_amount=amt,
+            )
+
+    # 9. Pending commitment due_day countdown check
+    if story_day is not None and not is_flashback and _has_table(db, "pending_commitments"):
+        for r in db.execute(
+            "SELECT commitment_id, text, due_day FROM pending_commitments WHERE status='open' AND due_day IS NOT NULL"
+        ).fetchall():
+            if float(story_day) > float(r["due_day"]):
+                add(
+                    "warn", "COMMITMENT_OVERDUE_DAY",
+                    f"Commitment '{r['commitment_id']}' due on day {r['due_day']} is overdue at story_day {story_day}: {r['text']}",
+                    commitment_id=r["commitment_id"], due_day=r["due_day"], story_day=story_day,
+                )
+
     blocks = [x for x in issues if x["severity"] == "block"]
     warns = [x for x in issues if x["severity"] == "warn"]
     exit_code = 2 if blocks else (3 if warns else 0)
@@ -370,8 +397,9 @@ def validate_critic_report(
     *,
     strict_craft: bool = False,
     require_logic_audit: bool = False,
+    chapter_text: str | None = None,
 ) -> dict:
-    """Validate structured `critic_report.json` — forbids empty/rubber-stamp PASS."""
+    """Validate structured `critic_report.json` — forbids empty/rubber-stamp PASS and unverified quotes."""
     errors = []
     if not isinstance(report, dict):
         return {"ok": False, "errors": ["critic report must be a JSON object"]}
@@ -408,12 +436,18 @@ def validate_critic_report(
                 elif report.get("pass") is True and entry["ok"] is False:
                     errors.append(f"cannot mark pass=true while logic_audit.{k}.ok is false")
     issues = report.get("issues")
+    norm_chapter = re.sub(r"\s+", " ", str(chapter_text)).strip() if chapter_text is not None else None
     if not isinstance(issues, list):
         errors.append("issues must be a list")
     else:
         for idx, it in enumerate(issues):
-            if not isinstance(it, dict) or not str(it.get("quote") or "").strip():
+            quote = str(it.get("quote") or "").strip() if isinstance(it, dict) else ""
+            if not quote:
                 errors.append(f"issues[{idx}] must include a non-empty verbatim `quote`")
+            elif norm_chapter is not None:
+                norm_q = re.sub(r"\s+", " ", quote).strip()
+                if norm_q not in norm_chapter:
+                    errors.append(f"issues[{idx}].quote is not verbatim in chapter markdown: '{quote[:60]}...'")
             hint = str(it.get("fix_hint") or "").strip() if isinstance(it, dict) else ""
             if not hint:
                 errors.append(f"issues[{idx}] must include a non-empty `fix_hint`")

@@ -24,7 +24,9 @@ from .story_db import (
     upsert_summary,
 )
 from .style_metrics import (
+    STRICT_BLOCK_FLAGS,
     analyze_chapter_prose,
+    find_boundary_echo,
     find_cross_chapter_repeats,
     find_habit_ticks,
 )
@@ -33,6 +35,7 @@ __all__ = [
     "BEAT_AUDIT_KEYS",
     "LOGIC_AUDIT_KEYS",
     "REQUIRED_CRAFT_SCORES",
+    "STRICT_BLOCK_FLAGS",
     "VALID_CONFLICT_TYPES",
     "VALID_EVENT_TYPES",
     "analyze_chapter_prose",
@@ -40,6 +43,7 @@ __all__ = [
     "assemble_context_pack",
     "est_tokens",
     "export_world_state_snapshot",
+    "find_boundary_echo",
     "find_cross_chapter_repeats",
     "find_habit_ticks",
     "init_db",

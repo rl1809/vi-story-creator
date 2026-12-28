@@ -17,6 +17,7 @@ from longform import (
     append_event,
     assemble_context_pack,
     export_world_state_snapshot,
+    find_boundary_echo,
     find_cross_chapter_repeats,
     find_habit_ticks,
     init_db,
@@ -492,6 +493,82 @@ class TestLongformEngine(unittest.TestCase):
             pack = assemble_context_pack(db, chapter=8)
             self.assertIn("[MYSTERY CAP]", pack["markdown"])
             self.assertIn("natural time phrases", pack["markdown"])
+
+    def test_stitch_timeline_boundary_echo_balance_and_verbatim_critic_quotes(self):
+        # 1. Intra-chapter backward timeline jump, duplicate beat, and checklist leak
+        bad_stitch = (
+            "# Chương 10: Vòng thi\n\n"
+            "Lượt chiều bắt đầu khi gió thổi mạnh qua sân đá, mọi người im lặng chờ đợi hồi chuông đầu tiên.\n\n"
+            "Đám đông reo hò, tiểu đệ nhảy lên vui mừng, chưởng quỹ cười chảy nước mắt bên hiên gỗ.\n\n"
+            "Người đứng đầu reo lớn, đám đông reo hò, tiểu đệ nhảy lên vui mừng, chưởng quỹ cười chảy nước mắt.\n\n"
+            "Buổi trưa nghỉ thi, đối thủ bước tới trao gói bánh và dặn dò đừng để tiếng lạ làm rối.\n\n"
+            "Lý do rõ ràng, không liên quan tới vụ việc chính, nên hắn yên tâm gật đầu."
+        )
+        res = analyze_chapter_prose(bad_stitch, ancient=True)
+        self.assertIn("TIMELINE_JUMP_BACK", res["flags"])
+        self.assertIn("DUPLICATE_PARAGRAPH_BEAT", res["flags"])
+        self.assertIn("CHECKLIST_LEAK", res["flags"])
+
+        # Natural forward chronology + new-day reset must NOT false-positive
+        good_flow = (
+            "# Chương 2: Hành trình\n\n"
+            "Sáng sớm trời quang, hắn lên đường qua cầu đá.\n\n"
+            "Buổi trưa dừng chân bên quán nước, mua một bát canh nóng.\n\n"
+            "Buổi chiều trời đổ bóng dài trên sườn núi, gió bắt đầu lạnh hơn.\n\n"
+            "Đêm xuống hắn dựng lều tránh gió, nghe tiếng suối róc rách dưới khe.\n\n"
+            "Sáng hôm sau trời tạnh hẳn, hắn tiếp tục đi lên đỉnh dốc."
+        )
+        good_res = analyze_chapter_prose(good_flow, ancient=True)
+        self.assertNotIn("TIMELINE_JUMP_BACK", good_res["flags"])
+        self.assertNotIn("DUPLICATE_PARAGRAPH_BEAT", good_res["flags"])
+
+        # 2. Cross-chapter verbatim boundary echo
+        echoes = find_boundary_echo({
+            3: '# Chương 3: Dưới cầu\n\nGió thổi mạnh. "Vật ấy." Hắn nói khẽ. "Nó ở dưới kia."',
+            4: '# Chương 4: Xuống vực\n\n"Vật ấy." Nhân vật chính nói khẽ. "Nó ở dưới kia."\n\nHắn buộc dây vào lan can.',
+            5: '# Chương 5: Trở về\n\nSân tập đông nghịt người chờ xem kết quả sáng nay.',
+        })
+        self.assertEqual(len(echoes), 1)
+        self.assertEqual((echoes[0]["from_ch"], echoes[0]["to_ch"]), (3, 4))
+
+        # 3. Verbatim quote enforcement in critic_report
+        ch_md = "Một câu văn thật xuất hiện trong chương mẫu ở chân núi."
+        rep_bad_q = {
+            "chapter": 1, "pass": True,
+            "scores": {"pacing": 4, "prose": 4, "continuity": 4, "voice": 4, "hook": 4, "payoff_balance": 4},
+            "issues": [{"quote": "xuất hiện trong chương mẫu dưới chân núi", "fix_hint": "viết chặt hơn"}],
+            "logic_audit": {k: {"ok": True, "note": "đã đối chiếu"} for k in LOGIC_AUDIT_KEYS},
+            "model": "muse",
+        }
+        chk_bad = validate_critic_report(rep_bad_q, strict_craft=True, require_logic_audit=True, chapter_text=ch_md)
+        self.assertFalse(chk_bad["ok"])
+        self.assertTrue(any("not verbatim" in e for e in chk_bad["errors"]))
+
+        rep_ok_q = {**rep_bad_q, "issues": [{"quote": "chương mẫu ở chân núi", "fix_hint": "viết chặt hơn"}]}
+        self.assertTrue(validate_critic_report(rep_ok_q, strict_craft=True, require_logic_audit=True, chapter_text=ch_md)["ok"])
+
+        # 4. Planned spend INSUFFICIENT_BALANCE + due_day countdown & OVERDUE warning
+        dbp = self._mem_db()
+        with open_story_db(dbp) as db:
+            init_db(db, title="MathGateTest", genre="xianxia")
+            append_event(db, chapter=1, story_day=1.0, event_type="char_register", subject_id="mc", payload={"name": "MC", "balance": 179})
+            append_event(db, chapter=1, story_day=1.0, event_type="commitment_add", subject_id="exam-day", payload={"text": "Hạn mở khảo hạch", "due_ch": 10, "due_day": 4.0})
+            rebuild_projections(db)
+
+            plan_chk = validate_chapter_plan(
+                db, chapter=7, story_day=6.0,
+                planned_spend=[{"char_id": "mc", "amount": 600, "note": "bid 10 quan"}],
+            )
+            self.assertEqual(plan_chk["exit_code"], 2)
+            codes = {x["code"] for x in plan_chk["issues"]}
+            self.assertIn("INSUFFICIENT_BALANCE", codes)
+            self.assertIn("COMMITMENT_OVERDUE_DAY", codes)
+
+            pack = assemble_context_pack(db, chapter=7, active_chars=["mc"])
+            self.assertIn("Current Story Day", pack["markdown"])
+            self.assertIn("due in 3d", pack["markdown"])
+            self.assertIn("Stitch & Chronology Rule", pack["markdown"])
+            self.assertIn("Subtext & Canon Math Rule", pack["markdown"])
 
 
 if __name__ == "__main__":

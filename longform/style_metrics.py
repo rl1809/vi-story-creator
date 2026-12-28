@@ -91,6 +91,116 @@ RAW_DAY_LABEL_RE = re.compile(
     re.IGNORECASE | re.UNICODE,
 )
 
+CHECKLIST_LEAK_RE = re.compile(
+    r"(?:lý do rõ ràng,\s*không liên quan|giải trình hợp lý|nhằm tránh lỗ hổng|tránh trùng lặp|để người đọc dễ)",
+    re.IGNORECASE | re.UNICODE,
+)
+
+# Paragraph-opening time-of-day anchors (within a single story day)
+NEW_DAY_RESET_RE = re.compile(
+    r"^\s*(?:tờ mờ\s+)?(?:sáng|trời sáng|ngày|đêm)\s+hôm sau\b|^\s*hôm sau\b|^\s*qua một đêm\b|^\s*tới sáng\b",
+    re.IGNORECASE | re.UNICODE,
+)
+TIME_PHASE_OPENERS = (
+    (0, re.compile(r"^\s*(?:sáng sớm|buổi sáng|từ sáng|sớm hôm ấy|sáng nay|lúc trời chưa tỏ|khi trời còn mờ sáng)\b", re.IGNORECASE | re.UNICODE)),
+    (1, re.compile(r"^\s*(?:buổi trưa|giữa trưa|lúc trưa|giờ ngọ|nghỉ trưa)\b", re.IGNORECASE | re.UNICODE)),
+    (2, re.compile(r"^\s*(?:buổi chiều|lượt chiều|đầu chiều|xế chiều|chiều hôm ấy|chiều nay|sau giờ ngọ|chiều muộn)\b", re.IGNORECASE | re.UNICODE)),
+    (3, re.compile(r"^\s*(?:buổi tối|chập tối|tối hôm ấy|tối ấy|đêm xuống|đêm ấy|lúc nửa đêm|nửa đêm)\b", re.IGNORECASE | re.UNICODE)),
+)
+FLASHBACK_CUE_RE = re.compile(
+    r"(?:hồi tưởng|nhớ lại|trước đó|hôm trước|mấy năm trước|năm xưa|hôm qua|đêm qua|sáng qua)",
+    re.IGNORECASE | re.UNICODE,
+)
+
+STRICT_BLOCK_FLAGS = (
+    "META_TEXT",
+    "ANACHRONISM",
+    "STUTTER_TYPO",
+    "DUPLICATE_PARAGRAPH_BEAT",
+    "TIMELINE_JUMP_BACK",
+)
+
+
+def _strip_title_line(raw: str) -> str:
+    body_lines = str(raw or "").splitlines()
+    if body_lines and re.match(r"^\s*#\s*chương\s+\d+", body_lines[0], re.IGNORECASE):
+        return "\n".join(body_lines[1:])
+    return str(raw or "")
+
+
+def _detect_timeline_jumps(body_no_title: str) -> list[str]:
+    """Detect unmistakable backward/repeated time-of-day jumps inside one chapter."""
+    paras = [p.strip() for p in re.split(r"\n\s*\n", body_no_title) if p.strip()]
+    hits: list[str] = []
+    max_phase = -1
+    max_label = ""
+    seen_openers: dict[int, tuple[int, str]] = {}
+    for idx, p in enumerate(paras):
+        head = p[:90]
+        if FLASHBACK_CUE_RE.search(head):
+            continue
+        if NEW_DAY_RESET_RE.search(head):
+            max_phase = 0
+            max_label = head[:32].strip()
+            seen_openers = {}
+            continue
+        matched = None
+        for phase, pat in TIME_PHASE_OPENERS:
+            m = pat.search(head)
+            if m:
+                matched = (phase, m.group(0).strip())
+                break
+        if matched is None:
+            continue
+        phase, label = matched
+        if max_phase >= 0 and phase < max_phase:
+            hits.append(f"P{idx+1}:{label} after {max_label}")
+        elif (
+            phase in seen_openers
+            and (idx - seen_openers[phase][0]) >= 3
+            and phase in (0, 1, 3)
+            and not re.match(r"^(?:buổi chiều|chiều hôm ấy|tối hôm ấy|đêm ấy)\b", label, re.IGNORECASE)
+        ):
+            # Re-entering morning/noon/night as a fresh scene opener inside the same day segment
+            prev_idx, prev_lbl = seen_openers[phase]
+            hits.append(f"P{idx+1}:repeated '{label}' (prev P{prev_idx+1}: '{prev_lbl}')")
+        if phase > max_phase:
+            max_phase = phase
+            max_label = f"P{idx+1}:{label}"
+        seen_openers[phase] = (idx, label)
+    return hits
+
+
+def _detect_duplicate_paragraph_beats(body_no_title: str) -> list[dict]:
+    """Detect duplicate/stitched scene beats inside a single chapter."""
+    paras = [p.strip() for p in re.split(r"\n\s*\n", body_no_title) if p.strip()]
+    toks = [[w.lower() for w in WORD_RE.findall(p)] for p in paras]
+    hits: list[dict] = []
+    for i in range(len(paras)):
+        if len(toks[i]) < 12:
+            continue
+        bg_i = set(itertools.pairwise(toks[i]))
+        g5_i = {" ".join(toks[i][k : k + 5]) for k in range(max(0, len(toks[i]) - 4))}
+        for j in range(i + 1, len(paras)):
+            if len(toks[j]) < 12:
+                continue
+            bg_j = set(itertools.pairwise(toks[j]))
+            g5_j = {" ".join(toks[j][k : k + 5]) for k in range(max(0, len(toks[j]) - 4))}
+            union = len(bg_i | bg_j)
+            jacc = len(bg_i & bg_j) / union if union else 0.0
+            shared_g5 = sorted(g5_i & g5_j)
+            is_near_dup = jacc >= 0.42
+            is_adjacent_echo = (j - i) <= 4 and (len(shared_g5) >= 3 or jacc >= 0.28)
+            is_far_block_dup = len(shared_g5) >= 4
+            if is_near_dup or is_adjacent_echo or is_far_block_dup:
+                hits.append({
+                    "p1": i + 1,
+                    "p2": j + 1,
+                    "bigram_jaccard": round(jacc, 3),
+                    "shared_5grams": shared_g5[:4],
+                })
+    return hits
+
 
 def _moving_avg_ttr(words: list[str], window: int = 100) -> float:
     if not words:
@@ -210,11 +320,7 @@ def analyze_chapter_prose(
             flags.append("OFFICE_REGISTER")
 
     # Meta-text / 4th-wall leaks (exclude markdown title line `# Chương N`)
-    body_lines = raw.splitlines()
-    if body_lines and re.match(r"^\s*#\s*chương\s+\d+", body_lines[0], re.IGNORECASE):
-        body_no_title = "\n".join(body_lines[1:])
-    else:
-        body_no_title = raw
+    body_no_title = _strip_title_line(raw)
     meta_text_hits: list[str] = []
     for label, pat in META_TEXT_PATTERNS:
         for m in pat.finditer(body_no_title):
@@ -243,6 +349,24 @@ def analyze_chapter_prose(
     if raw_day_labels:
         flags.append("RAW_DAY_LABEL")
 
+    # Editorial / rule-checklist phrasing leaking into narration
+    checklist_leaks = [m.group(0) for m in CHECKLIST_LEAK_RE.finditer(body_no_title)]
+    if checklist_leaks:
+        penalty += min(10.0, len(checklist_leaks) * 4.0)
+        flags.append("CHECKLIST_LEAK")
+
+    # Intra-chapter backward/repeated timeline jumps
+    timeline_jumps = _detect_timeline_jumps(body_no_title)
+    if timeline_jumps:
+        penalty += min(25.0, len(timeline_jumps) * 12.0)
+        flags.append("TIMELINE_JUMP_BACK")
+
+    # Intra-chapter duplicate / stitched paragraph beats
+    duplicate_beats = _detect_duplicate_paragraph_beats(body_no_title)
+    if duplicate_beats:
+        penalty += min(25.0, len(duplicate_beats) * 12.0)
+        flags.append("DUPLICATE_PARAGRAPH_BEAT")
+
     return {
         "word_count": word_count,
         "dist2": round(dist2, 4),
@@ -257,6 +381,9 @@ def analyze_chapter_prose(
         "stutter_typos": stutter_typos,
         "mid_sentence_caps": mid_sentence_caps,
         "raw_day_labels": raw_day_labels,
+        "checklist_leaks": checklist_leaks,
+        "timeline_jumps": timeline_jumps,
+        "duplicate_beats": duplicate_beats,
         "slop_hits": slop_hits,
         "top_repeated_4grams": top_4g,
         "slop_score": round(min(100.0, penalty), 1),
@@ -316,3 +443,65 @@ def find_cross_chapter_repeats(
     ]
     hits.sort(key=lambda x: (-x["count"], x["phrase"]))
     return hits[:limit]
+
+
+def find_boundary_echo(
+    chapters: dict[int, str],
+    *,
+    min_words: int = 4,
+    overlap_threshold: float = 0.70,
+) -> list[dict]:
+    """Detect verbatim or near-verbatim echoes from end of ch.N to start of ch.N+1."""
+    ordered = sorted(chapters.items())
+    hits: list[dict] = []
+    for (ch_a, raw_a), (ch_b, raw_b) in itertools.pairwise(ordered):
+        if ch_b != ch_a + 1:
+            continue
+        body_a = _strip_title_line(raw_a).strip()
+        body_b = _strip_title_line(raw_b).strip()
+        paras_a = [p.strip() for p in re.split(r"\n\s*\n", body_a) if p.strip()]
+        paras_b = [p.strip() for p in re.split(r"\n\s*\n", body_b) if p.strip()]
+        if not paras_a or not paras_b:
+            continue
+        tail_words = [w.lower() for w in WORD_RE.findall(paras_a[-1])]
+        head_words = [w.lower() for w in WORD_RE.findall(paras_b[0])]
+        # Check last 1..2 sentences vs first 1..2 sentences normalized
+        tail_s = " ".join(tail_words[-min(len(tail_words), 24) :])
+        head_s = " ".join(head_words[: min(len(head_words), 24)])
+        tail_sents = [" ".join(w.lower() for w in WORD_RE.findall(s)) for s in SENT_SPLIT_RE.split(paras_a[-1])]
+        head_sents = [" ".join(w.lower() for w in WORD_RE.findall(s)) for s in SENT_SPLIT_RE.split(paras_b[0])]
+        tail_sents = [s for s in tail_sents if len(s.split()) >= min_words]
+        head_sents = [s for s in head_sents if len(s.split()) >= min_words]
+
+        exact_hit = None
+        for ts in tail_sents[-2:]:
+            for hs in head_sents[:2]:
+                if ts == hs:
+                    exact_hit = ts
+                    break
+                tw, hw = ts.split(), hs.split()
+                if min(len(tw), len(hw)) >= min_words:
+                    inter = len(set(itertools.pairwise(tw)) & set(itertools.pairwise(hw)))
+                    denom = max(1, min(len(tw) - 1, len(hw) - 1))
+                    if inter / denom >= overlap_threshold:
+                        exact_hit = f"{ts} ~= {hs}"
+                        break
+            if exact_hit:
+                break
+        if not exact_hit and tail_words and head_words:
+            # Also catch exact multi-sentence opening echo (e.g. '"Lưỡi chuông." ... "Nó ở dưới kia."')
+            t_tail = tail_words[-10:]
+            h_head = head_words[:14]
+            t_str = " ".join(t_tail)
+            h_str = " ".join(h_head)
+            if len(t_tail) >= min_words and " ".join(t_tail[-6:]) in h_str:
+                exact_hit = " ".join(t_tail[-6:])
+        if exact_hit:
+            hits.append({
+                "from_ch": int(ch_a),
+                "to_ch": int(ch_b),
+                "echo": exact_hit,
+                "tail_preview": paras_a[-1][-140:],
+                "head_preview": paras_b[0][:140],
+            })
+    return hits
