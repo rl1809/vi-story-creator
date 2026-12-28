@@ -1,5 +1,6 @@
 # vi-story-creator trên Muse
 
+Truyện dài mở đầu theo dàn ý đã có dùng [quy trình đầy đủ](../longform/PRODUCTION.md) thay cho STUDIO độc lập.
 Với đợt thử nhiều thể loại, chạy [quy trình tách nháp và biên tập](../longform/STUDIO.md) theo đúng SHA đã giao trước khi đưa vào SQLite.
 Với sách dài mới dùng SQLite, đọc [quy trình theo trải nghiệm độc giả](../longform/READER.md) trong repo trước khi thiết kế, viết hoặc duyệt chương. Bật `editorial` cho sách mới, dùng profile-set, finalize-chapter, audit-book và blind-pack theo cụm. Chỉ chốt giao khi đã đọc độc lập và kiểm tra --release. Chọn nhịp và tiêu chí theo từng sách.
 

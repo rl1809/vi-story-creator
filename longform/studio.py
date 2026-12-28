@@ -139,6 +139,24 @@ if __name__=="__main__":
     print(json.dumps(run(args.book,args.stage,args.sha),ensure_ascii=False,indent=2))
 
 
+def production_claims(text, plan, edit, lens):
+    """Map outline slots to independent excerpts, keeping anchor words out of dialogue."""
+    fields(edit,"reading quote doubt")
+    require(edit['decision']=='keep' and edit['lens']==lens,'unresolved review')
+    evidence(text,edit['quote'])
+    facts=edit['facts']
+    require(len(plan['must'])==len(facts)>0,'one finding per required event')
+    for anchors,f in zip(plan['must'],facts):
+        fields(f,'claim quote why id')
+        evidence(text,f['quote'])
+        require(4<=len(f['quote'].split())<=80 and f['claim'] in f['quote']
+                and len(words(f['claim']))>=3, 'use a verbatim excerpt as fact')
+        explanation=' '+' '.join(words(f['why']))+' '
+        require(all(' '+term.casefold()+' ' in explanation for term in anchors), f'justify {anchors} in why')
+        require(set(words(f['why'])) & set(words(f['quote'])), 'explain link to evidence')
+    return ' '.join(f['claim'].rstrip('.')+'.' for f in facts)
+
+
 def verify_packet(spec, packet, text):
     if "studio" not in spec:
         return
@@ -147,11 +165,16 @@ def verify_packet(spec, packet, text):
     require(plan["lens"] in spec["lenses"] and 1 <= n <= len(plan["chapters"]), "wrong studio outline")
     edit = packet["studio"]
     require(edit["chapter"]==n, "wrong studio review")
-    summary = check(text,plan["chapters"][n-1],edit,plan["lens"])
+    checker = production_claims if spec.get("production") else check
+    summary = checker(text,plan["chapters"][n-1],edit,plan["lens"])
     require(packet["summary"]==summary, "unverified summary")
     for event in packet["events"]:
         if event["event_type"] == "fact_assert":
             data = event["payload"]
             claim = data.get("text") or data["fact"]
-            ground(text,claim,event["evidence_quote"])
+            if spec.get("production"):
+                require(any((event["subject_id"],claim,event["evidence_quote"]) ==
+                            (f["id"],f["claim"],f["quote"]) for f in edit["facts"]), "changed event")
+            else:
+                ground(text,claim,event["evidence_quote"])
             require(claim in [f["claim"] for f in edit["facts"]], "unlisted fact")

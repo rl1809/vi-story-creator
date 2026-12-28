@@ -1,5 +1,6 @@
 # Viết truyện dài theo trải nghiệm độc giả
 
+Truyện dài mở đầu theo dàn ý STUDIO dùng [quy trình đầy đủ](PRODUCTION.md).
 Để khóa phiên bản, tách nháp và kiểm chứng từng mệnh đề, xem [quy trình studio](STUDIO.md).
 Áp dụng cho sách mới trên SQLite. Chọn gói thể loại chính trong 38 gói ở skills/story-long-write/references/genre-styles. Chọn thêm 1–3 góc đọc theo thứ tự ưu tiên. Không tự bật sảng văn. Chỉ đặt ancient nếu thế giới thật sự loại trừ vật dụng hiện đại. Chỉ bật golden_finger nếu đây là lời hứa của sách.
 

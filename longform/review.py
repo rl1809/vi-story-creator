@@ -18,6 +18,17 @@ def read_chapter(path):
     return raw.decode("utf-8"), hashlib.sha256(raw).hexdigest()
 
 
+def unique_events(packet, seen):
+    rows=packet["studio"]["facts"]
+    require(len(packet["events"])==len(rows), "untracked event")
+    for fact,event in zip(rows,packet["events"]):
+        key=" ".join(studio.words(fact["id"]))
+        body=" ".join(studio.words(fact["quote"]))
+        require(key and key not in seen and body not in seen.values(), f"repeated event: {key}")
+        require(event["event_type"]=="fact_assert" and event["subject_id"]==fact["id"], "event mismatch")
+        seen[key]=body
+
+
 def finalize(db, path, packet):
     """Caller holds a write transaction and rolls it back on any error."""
     spec = craft.profile(db)
@@ -55,6 +66,10 @@ def finalize(db, path, packet):
     events = packet["events"]
     require(isinstance(events, list), "expected events list")
     studio.verify_packet(spec, packet, text)
+    if spec.get("production"):
+        seen={" ".join(studio.words(r[0])):" ".join(studio.words(r[1])) for r in
+              db.execute("SELECT subject_id,evidence_quote FROM events WHERE event_type='fact_assert'")}
+        unique_events(packet,seen)
     findings = editorial.preflight(db, spec, packet, text, path.parent)
     findings.extend(editorial.release_cues(spec, n, text))
     for event in events:
@@ -97,6 +112,7 @@ def audit(db, directory: Path, count, *, lifespans=None):
     trail, endings, warnings = [], {}, []
     chapters, packets, reading, setups = {}, {}, [], {}
     world = dict(spec.get("initial_state", {}))
+    seen = {}
     score_history = []
     last_paid = 0
     for row in rows:
@@ -107,6 +123,8 @@ def audit(db, directory: Path, count, *, lifespans=None):
         require(stamp == row["digest"], f"changed after review: {n}")
         packet = json.loads(row["packet"])
         studio.verify_packet(spec, packet, text)
+        if spec.get("production"):
+            unique_events(packet,seen)
         chapters[n], packets[n] = text, packet
         warnings.extend(editorial.release_cues(spec, n, text))
         reading.extend(editorial.prose_flags(n, text, lifespans if lifespans is not None else spec.get("lifespans", {})))
