@@ -177,3 +177,8 @@ Quy tắc: thuật ngữ mới phải được hiểu qua hành động/hệ qu�
 - **Không lặp beat liền kề**: hai đoạn liên tiếp không lặp cùng khung hành động như ghi sổ, nhìn trăng, tự nhủ kế hoạch; kết chương không tự giải đáp phương án đối phó ngay câu cuối, dừng ở câu hỏi hoặc biến cố.
 - **Tiêu đề khớp trọng tâm chương** và mỗi sách khai danh sách tên, địa danh riêng trong thiết lập, tránh rút lại kho tên mặc định của dự án trước.
 - **Ngân sách từ theo cảnh trước khi viết**: nháp hụt độ dài lặp lại là lỗi quy trình, không phải lỗi văn. Trước khi viết, dàn ý chương phải chia ngân sách từ cho từng cảnh cộng đủ mục tiêu cộng mười phần trăm dự phòng, mỗi cảnh ghi một hành động và một hệ quả; viết xong đếm từ ngay, hụt trên mười phần trăm thì bổ sung cảnh đời sống hoặc hệ quả trước khi đưa reviewer, không chờ reviewer bắt độ dài.
+- **Cấm rò rỉ meta-text**: chính văn không nhắc số chương mục tiêu, cấu trúc tài liệu, pipeline hay thời gian ngoài truyện; quét cụm meta trước bàn giao.
+- **Vá phải đồng bộ hạ lưu**: sửa một sự thật ở chương trước thì grep toàn bộ chương sau nhắc sự thật đó và sửa đồng bộ, đặc biệt cảnh giới, tuổi, giá, ngày tháng.
+- **Tuyến treo phải trả hoặc nhắc lại**: thư nặc danh, lời cảnh báo, vật chứng treo cuối chương phải được xử lý hoặc nhắc lại trong hai chương kế tiếp, không biến mất.
+- **Bàn tay vàng và nhân vật nền tảng không vắng quá năm chương**: vật, hệ thống, gia chủ, thế lực dựng nên bản sắc truyện phải xuất hiện, được nhắc trạng thái, hoặc vắng có lý do viết rõ mỗi cụm năm chương.
+- **Quan hệ lưu dạng cạnh trong world-state**: mỗi quan hệ quan trọng một dòng gồm hai đầu, loại, trạng thái hiện tại, chương bắt đầu; cập nhật khi trạng thái đổi, không cần graph database riêng.
