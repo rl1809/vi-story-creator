@@ -16,3 +16,15 @@ Dùng thay thử nghiệm độc lập STUDIO cho sách có dan-y.json. Chạy t
 - moves mỗi chương ít nhất một bộ ba khóa, trước, sau. Mới theo dõi bắt đầu bằng "?", sau khác trước, nối chính xác qua chương. Ít nhất một khóa theo dõi qua nhiều chương. Dùng bằng chứng hành động thật. checks tuổi và vai vế nếu có theo READER.
 - logic đủ bảy nhận xét cụ thể theo thứ tự villain_iq, npc_handouts, scene_physics, system_rules, economy_sanity, knowledge_pacing, motif_freshness. reader chấm 1–5 cho promise, agency, emotion, opposition, payoff, engagement. scores cùng thang cho pacing, prose, continuity, voice, hook, payoff_balance. Nếu còn điểm dưới 3 hoặc chưa muốn đọc tiếp thì sửa trước khi keep. Không mặc định điểm.
 5. Chạy build. Trình dựng tạo mới SQLite, kiểm tra beat, canon, logic, văn phong, nối trạng thái, hạn trả, dẫn chứng và trùng sự kiện, lưu context-pack, duyet, the-gioi và kiem-tra trong theo-doi. Nếu lỗi thì sửa và chạy lại. Không ghi đè gói đã thành công. Đọc cảnh báo. Cần thêm độc giả riêng với blind-pack và audit-book --release trước khi phát hành. ID, từ khóa và chuỗi băm không chứng minh hai cách kể khác nhau có cùng nghĩa hay hai người đọc độc lập.
+
+## Soát thay đổi V3
+
+Trong mỗi dòng bien-tap.json thêm ba mục bắt buộc và hai mục theo tình huống. Dùng văn bản thực, không tự sinh lý do từ mẫu chung.
+
+- revision là [trích nháp, trích sửa, kiểm vị trí và tầm với, kiểm nguồn biết và quyền dùng vật, nhận xét giọng riêng và tác dụng của phần cắt]. Hai trích ít nhất bốn từ, ít nhất một trích nằm riêng ở một bản nếu có sửa. Ba nhận xét mỗi cái ít nhất bốn từ. Nếu giữ nguyên, giải thích vì sao.
+- links là mảng [số chương trước, trích bản cuối chương trước, trích chương này, giải thích quan hệ ít nhất bốn từ]. Mỗi trích ít nhất bốn từ. Chương đầu dùng []. Sau đó ít nhất một liên kết với chương liền trước, bổ sung liên kết xa khi quay lại vật hoặc lời hẹn. Đọc cả câu phủ định trái lời đã kể.
+- effects là mảng chuỗi kết quả cụ thể, đúng thứ tự facts. Cùng người, hành động và kết quả dùng lại cùng tên dù đổi cách kể. Không gắn số chương để lách. Nếu một việc xảy ra lại phải làm thay đổi kết quả.
+- transfers khi trao vật hoặc nắm tay, mảng các [vật, người đưa, vị trí tiếp xúc người đưa, người nhận, vị trí tiếp xúc người nhận, trích]. Hai vị trí lúc tiếp xúc phải trùng, mô tả bước di chuyển tới đó trong truyện.
+- appointments khi hẹn trong cụm, mảng các [ngày tới hạn, số chương thực hiện, trích lời hẹn]. Đối chiếu ngày với lịch kế hoạch. Các trích từ bốn từ nguyên văn.
+
+Duyệt lại các đoạn đổi trong theo-doi/doi-chieu.json và các cặp possible_denials (chỉ là gợi ý dò phủ định, dễ dương tính giả). Đối chiếu thủ công với ngữ cảnh hai chương trước khi chấp thuận. Định danh kết quả, không gian và lịch dựa vào khai báo của biên tập viên. Không tự chứng minh được ngữ nghĩa. Khi đánh giá, tạo blind-pack cho nhap và chuong, chỉ đưa doc cho người chưa tham gia viết hay sửa. Chấm riêng trước khi giải khóa. Ghi rõ cảnh được và mất ở mỗi bản. Dùng kết quả revision_compare để kiểm đúng nguồn, vai và mức tăng giảm. Chỉ phát hành khi có duyệt độc lập.

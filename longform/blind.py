@@ -93,3 +93,23 @@ def release(out, report, writer, directory, count, audit):
     require(not any(isinstance(w,str) and w.startswith(('Overdue:', 'Undated commitment:', 'Check open commitment'))
                     for w in audit['warnings']), 'resolve overdue or undated promises')
     return dict(reader=result['reader'], mean=row['mean'], resolution=book['resolution'])
+
+
+def revision_compare(root, out, report):
+    """Unseal only after scoring. Match the exact frozen draft and production text."""
+    from .studio import read, digest
+    audit = read(root/'theo-doi/kiem-tra.json')
+    require(audit['revision']==digest(root/'theo-doi/doi-chieu.json'),'changed revision log')
+    require(report['reader'].strip().casefold()!=audit['editor'].strip().casefold(),'editor cannot review')
+    result=evaluate(out,report,audit['writer'])
+    draft=read(root/'ban-nhap.json')
+    require(len(result['books'])==2,'need draft and edit')
+    for row,folder in zip(result['books'],('nhap','chuong')):
+        require(row['source']==str((root/folder).resolve()),'wrong source order')
+        book=report['books'][row['label']]
+        require([n['chapter'] for n in book['notes']]==list(range(1,len(draft['chapters'])+1)),'incomplete read')
+        require(book['decision'] in ('accept','revise'),'missing decision')
+        fields(book,'resolution')
+    require([digest(root/f'nhap/chuong-{n:03d}.md') for n in range(1,len(draft['chapters'])+1)]==draft['chapters'],'changed draft')
+    result['regressions']=[k for k,d in result['delta'].items() if d<0]
+    return result

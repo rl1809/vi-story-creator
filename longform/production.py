@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import re
 import tempfile
-from . import craft, editorial, studio, review
+from . import craft, editorial, studio, review, revision
 from . import (init_db, open_story_db, validate_arc_outline, validate_beat_plan,
                validate_chapter_plan, assemble_context_pack, pacing_report, BEAT_AUDIT_KEYS,
                LOGIC_AUDIT_KEYS, REQUIRED_CRAFT_SCORES, export_world_state_snapshot)
@@ -63,7 +63,7 @@ def start(root, sha):
     require(ver['commit']==sha,'wrong SHA')
     plan,spec,beats=design(root)
     lens=spec['lenses'][0]
-    lines=[plan['title'],plan['promise'],plan['pressure'],GUIDE.get(lens,craft.LENSES[lens]),
+    lines=[plan['title'],revision.STYLE,revision.VOICE.get(lens,craft.LENSES[lens]),plan['promise'],plan['pressure'],GUIDE.get(lens,craft.LENSES[lens]),
            'Mở đầu truyện dài. Mỗi việc diễn ra một lần. Kết cụm bằng hệ quả đang tiếp diễn, không kể hậu vận.']
     with tempfile.TemporaryDirectory() as tmp, open_story_db(Path(tmp)/'plan.db') as db:
         init_db(db,title=plan['title'],genre=lens)
@@ -73,7 +73,7 @@ def start(root, sha):
             ctx=assemble_context_pack(db,chapter=beat['chapter'],beat=beat,beat_summary=beat['beat_summary'])
             require(ctx['markdown'].strip(),'missing context')
             lines += ['', f"Chương {beat['chapter']} · Ngày {canon['story_day']} · {beat['beat_summary']}",
-                      ' / '.join(beat[k] for k in KEYS),beat['beat_audit']['canon_compliance']['note'],
+                      ' / '.join(beat[k] for k in ('choice','alternative','consequence','response')),beat['beat_audit']['canon_compliance']['note'],
                       beat['beat_audit']['epistemic_source']['note'],beat['beat_audit']['setup_payoff']['note']]
             if lens in PHASES:
                 fraction=beat['chapter']/len(beats)
@@ -194,8 +194,12 @@ def build(root,sha,dest):
     for n in range(1,len(beats)+1):
         require(read(root/f'truoc-{n:02}.json')['previous']==draft['chapters'][:n-1], 'broken context chain')
     paths={i:root/f'chuong/chuong-{i:03d}.md' for i in range(1,len(beats)+1)}
-    opening_guard({i:p.read_text() for i,p in paths.items()})
+    texts={i:p.read_text() for i,p in paths.items()}
+    opening_guard(texts)
+    drafts=[(root/f'nhap/chuong-{n:03d}.md').read_text() for n in paths]
+    delta=revision.check(drafts,list(texts.values()),edits,beats)
     dest.mkdir(parents=True,exist_ok=True)
+    save(dest/'doi-chieu.json',delta)
     dbfile=dest/'story.sqlite3'
     require(not dbfile.exists(),'use fresh output')
     with open_story_db(dbfile) as db:
@@ -213,7 +217,7 @@ def build(root,sha,dest):
         require(len(result['pending'])>=1,'closed arc')
         save(dest/'the-gioi.json',export_world_state_snapshot(db))
         require(db.execute('pragma integrity_check').fetchone()[0]=='ok','database corrupt')
-        report=dict(version=sha,writer=draft['writer'],editor=first['editor'],first=digest(root/'doc-lan-dau.json'),
+        report=dict(version=sha,revision=digest(dest/"doi-chieu.json"),writer=draft['writer'],editor=first['editor'],first=digest(root/'doc-lan-dau.json'),
                     audit=result,receipts=receipts,pacing=pacing_report(db),status='awaiting_reader')
         save(dest/'kiem-tra.json',report)
         return report
