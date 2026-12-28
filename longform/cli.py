@@ -1,0 +1,176 @@
+"""CLI entrypoint for `vi-story-creator` 2,000-chapter longform engine."""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from .bca import assemble_context_pack, pending_rollup_ranges
+from .canon_validator import (
+    save_critic_report,
+    validate_chapter_plan,
+    validate_critic_report,
+)
+from .story_db import (
+    append_event,
+    export_world_state_snapshot,
+    init_db,
+    migrate_from_world_state_json,
+    open_story_db,
+    rebuild_projections,
+    upsert_summary,
+)
+from .style_metrics import analyze_chapter_prose
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(description="Longform SQLite story engine (2,000-chapter ready)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    p_init = sub.add_parser("init")
+    p_init.add_argument("db")
+    p_init.add_argument("--title", default="")
+    p_init.add_argument("--genre", default="")
+
+    p_mig = sub.add_parser("migrate-from-json")
+    p_mig.add_argument("db")
+    p_mig.add_argument("world_state_json")
+    p_mig.add_argument("--chapter", type=int, default=1)
+
+    p_em = sub.add_parser("emit-events")
+    p_em.add_argument("db")
+    p_em.add_argument("--file", default="-", help="JSON list of events, or '-' for stdin")
+
+    p_pr = sub.add_parser("project")
+    p_pr.add_argument("db")
+    p_pr.add_argument("--up-to", type=int, default=None)
+
+    p_ex = sub.add_parser("export-snapshot")
+    p_ex.add_argument("db")
+    p_ex.add_argument("--out", default="")
+
+    p_chk = sub.add_parser("check-canon")
+    p_chk.add_argument("db")
+    p_chk.add_argument("plan_json")
+
+    p_bca = sub.add_parser("context-pack")
+    p_bca.add_argument("db")
+    p_bca.add_argument("--chapter", type=int, required=True)
+    p_bca.add_argument("--chars", default="")
+    p_bca.add_argument("--items", default="")
+    p_bca.add_argument("--recall", default="")
+    p_bca.add_argument("--max-tokens", type=int, default=8000)
+
+    p_sm = sub.add_parser("style-check")
+    p_sm.add_argument("chapter_md")
+
+    p_cr = sub.add_parser("critic-save")
+    p_cr.add_argument("db")
+    p_cr.add_argument("critic_json")
+    p_cr.add_argument("--chapter-md", default="")
+
+    p_su = sub.add_parser("summary-put")
+    p_su.add_argument("db")
+    p_su.add_argument("--level", choices=["chapter", "cluster10", "arc", "volume", "saga"], required=True)
+    p_su.add_argument("--start", type=int, required=True)
+    p_su.add_argument("--end", type=int, required=True)
+    p_su.add_argument("--title", default="")
+    p_su.add_argument("--text", required=True)
+
+    p_rl = sub.add_parser("rollups-pending")
+    p_rl.add_argument("db")
+    p_rl.add_argument("--latest-chapter", type=int, required=True)
+    return ap
+
+
+def _csv(val: str) -> list[str]:
+    return [x.strip() for x in str(val or "").split(",") if x.strip()]
+
+
+def main(argv: list[str] | None = None) -> int:
+    a = build_parser().parse_args(argv)
+    if a.cmd == "style-check":
+        res = analyze_chapter_prose(Path(a.chapter_md).read_text(encoding="utf-8"))
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0
+    if a.cmd == "init":
+        with open_story_db(a.db) as db:
+            init_db(db, title=a.title, genre=a.genre)
+        print(json.dumps({"ok": True, "db": a.db}, ensure_ascii=False))
+        return 0
+    if a.cmd == "migrate-from-json":
+        ws = json.loads(Path(a.world_state_json).read_text(encoding="utf-8"))
+        with open_story_db(a.db) as db:
+            init_db(db, title=str(ws.get("title") or Path(a.world_state_json).stem))
+            res = migrate_from_world_state_json(db, ws, base_chapter=a.chapter)
+        print(json.dumps({"ok": True, **res}, ensure_ascii=False, indent=2))
+        return 0
+    if a.cmd == "emit-events":
+        raw = sys.stdin.read() if a.file == "-" else Path(a.file).read_text(encoding="utf-8")
+        events = json.loads(raw)
+        if isinstance(events, dict):
+            events = events.get("events") or []
+        with open_story_db(a.db) as db:
+            init_db(db)
+            ids = [append_event(db, **ev) for ev in events]
+            stats = rebuild_projections(db)
+        print(json.dumps({"ok": True, "appended": len(ids), **stats}, ensure_ascii=False, indent=2))
+        return 0
+    if a.cmd == "project":
+        with open_story_db(a.db) as db:
+            stats = rebuild_projections(db, up_to_chapter=a.up_to)
+        print(json.dumps({"ok": True, **stats}, ensure_ascii=False, indent=2))
+        return 0
+    if a.cmd == "export-snapshot":
+        with open_story_db(a.db, read_only=True) as db:
+            snap = export_world_state_snapshot(db)
+        text = json.dumps(snap, ensure_ascii=False, indent=2)
+        if a.out:
+            Path(a.out).write_text(text, encoding="utf-8")
+        else:
+            print(text)
+        return 0
+    if a.cmd == "check-canon":
+        plan = json.loads(Path(a.plan_json).read_text(encoding="utf-8"))
+        with open_story_db(a.db, read_only=True) as db:
+            res = validate_chapter_plan(db, **plan)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return int(res["exit_code"])
+    if a.cmd == "context-pack":
+        with open_story_db(a.db, read_only=True) as db:
+            res = assemble_context_pack(
+                db, chapter=a.chapter, active_chars=_csv(a.chars),
+                active_items=_csv(a.items), recall_query=a.recall,
+                max_tokens=a.max_tokens,
+            )
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0
+    if a.cmd == "critic-save":
+        report = json.loads(Path(a.critic_json).read_text(encoding="utf-8"))
+        chk = validate_critic_report(report)
+        if not chk["ok"]:
+            print(json.dumps({"ok": False, **chk}, ensure_ascii=False, indent=2))
+            return 2
+        metrics = analyze_chapter_prose(Path(a.chapter_md).read_text(encoding="utf-8")) if a.chapter_md else {}
+        with open_story_db(a.db) as db:
+            init_db(db)
+            save_critic_report(db, report, metrics=metrics)
+        print(json.dumps({"ok": True, "chapter": report["chapter"]}, ensure_ascii=False))
+        return 0
+    if a.cmd == "summary-put":
+        with open_story_db(a.db) as db:
+            init_db(db)
+            upsert_summary(db, level=a.level, range_start=a.start, range_end=a.end, title=a.title, text=a.text)
+        print(json.dumps({"ok": True}, ensure_ascii=False))
+        return 0
+    if a.cmd == "rollups-pending":
+        with open_story_db(a.db, read_only=True) as db:
+            items = pending_rollup_ranges(db, latest_chapter=a.latest_chapter)
+        print(json.dumps({"ok": True, "pending": items}, ensure_ascii=False, indent=2))
+        return 0
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,5 @@
+name: "vi_story_creator"
+title: "Viết truyện với vi-story-creator trên Muse"
+description: "Run the Vietnamese vi-story-creator pipeline in Muse for long or short web novels: open a book, outline, draft chapters, track continuity, review, de-slop, analyze benchmarks, scan trends, make covers and prepare publishing, whenever the user asks to write or continue a story with this toolkit."
+category: "Media"
+include_in_prompt: true

@@ -1,0 +1,38 @@
+"""Longform 2,000-chapter engine for vi-story-creator."""
+from .bca import assemble_context_pack, est_tokens, pending_rollup_ranges
+from .canon_validator import (
+    save_critic_report,
+    validate_chapter_plan,
+    validate_critic_report,
+)
+from .story_db import (
+    VALID_EVENT_TYPES,
+    append_event,
+    export_world_state_snapshot,
+    init_db,
+    migrate_from_world_state_json,
+    open_story_db,
+    rebuild_projections,
+    search_summaries,
+    upsert_summary,
+)
+from .style_metrics import analyze_chapter_prose
+
+__all__ = [
+    "VALID_EVENT_TYPES",
+    "analyze_chapter_prose",
+    "append_event",
+    "assemble_context_pack",
+    "est_tokens",
+    "export_world_state_snapshot",
+    "init_db",
+    "migrate_from_world_state_json",
+    "open_story_db",
+    "pending_rollup_ranges",
+    "rebuild_projections",
+    "save_critic_report",
+    "search_summaries",
+    "upsert_summary",
+    "validate_chapter_plan",
+    "validate_critic_report",
+]

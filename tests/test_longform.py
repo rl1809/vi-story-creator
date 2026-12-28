@@ -1,0 +1,241 @@
+"""Unit tests + 200-chapter synthetic stress test for the longform 2,000-chapter engine."""
+import json
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from longform import (
+    analyze_chapter_prose,
+    append_event,
+    assemble_context_pack,
+    export_world_state_snapshot,
+    init_db,
+    migrate_from_world_state_json,
+    open_story_db,
+    pending_rollup_ranges,
+    rebuild_projections,
+    save_critic_report,
+    search_summaries,
+    upsert_summary,
+    validate_chapter_plan,
+    validate_critic_report,
+)
+from longform.story_db import _slug
+
+
+class TestLongformEngine(unittest.TestCase):
+    def _mem_db(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        return Path(td.name) / "story.sqlite3"
+
+    def test_event_sourced_time_travel_and_temporal_relations(self):
+        dbp = self._mem_db()
+        with open_story_db(dbp) as db:
+            init_db(db, title="Demo", genre="xianxia")
+            append_event(db, chapter=1, story_day=1, event_type="char_register", subject_id="han-dat", payload={"name": "Hàn Dật", "realm": "Đấu Giả 1*"})
+            append_event(db, chapter=1, story_day=1, event_type="char_register", subject_id="cao-ly", payload={"name": "Cao Ly"})
+            append_event(db, chapter=1, story_day=1, event_type="relation_change", subject_id="han-dat", object_id="cao-ly", payload={"rel_type": "ally", "weight": 0.8})
+            append_event(db, chapter=10, story_day=20, event_type="relation_change", subject_id="han-dat", object_id="cao-ly", payload={"rel_type": "enemy", "weight": -0.9})
+            append_event(db, chapter=12, story_day=25, event_type="char_status", subject_id="cao-ly", payload={"status": "dead"})
+
+            # Time travel to chapter 5 -> still ally & alive!
+            rebuild_projections(db, up_to_chapter=5)
+            rel5 = db.execute("SELECT rel_type FROM relations WHERE valid_to_ch IS NULL").fetchone()
+            self.assertEqual(rel5["rel_type"], "ally")
+            st5 = db.execute("SELECT status FROM entities WHERE id='cao-ly'").fetchone()
+            self.assertEqual(st5["status"], "active")
+
+            # Rebuild full -> enemy & dead!
+            rebuild_projections(db)
+            rel_now = db.execute("SELECT rel_type FROM relations WHERE valid_to_ch IS NULL").fetchone()
+            self.assertEqual(rel_now["rel_type"], "enemy")
+            st_now = db.execute("SELECT status FROM entities WHERE id='cao-ly'").fetchone()
+            self.assertEqual(st_now["status"], "dead")
+
+    def test_canon_validator_catches_all_hard_traps(self):
+        dbp = self._mem_db()
+        with open_story_db(dbp) as db:
+            init_db(db, title="TrapBook")
+            append_event(db, chapter=1, story_day=10, event_type="char_register", subject_id="a", payload={"name": "A"})
+            append_event(db, chapter=2, story_day=12, event_type="char_status", subject_id="a", payload={"status": "dead"})
+            append_event(db, chapter=2, story_day=12, event_type="item_register", subject_id="ring", payload={"name": "Nhẫn", "owner_id": "b", "status": "lost"})
+            append_event(db, chapter=2, story_day=12, event_type="secret_register", subject_id="sec1", payload={"text": "Bí mật cổ"})
+            append_event(db, chapter=3, story_day=14, event_type="chapter_ending", subject_id="cliff", payload={"tag": "cliffhanger_voice"})
+            append_event(db, chapter=3, story_day=14, event_type="motif_used", subject_id="m1", payload={"tag": "auction"})
+            for i in range(4):
+                append_event(db, chapter=1, event_type="thread_open", subject_id=f"thr-{i}", payload={"title": f"T{i}", "due_ch_max": 3})
+            rebuild_projections(db)
+
+            res = validate_chapter_plan(
+                db,
+                chapter=4,
+                story_day=5,  # trap 1: timeline regression
+                active_chars=["a"],  # trap 2: dead char acts
+                used_items=[{"item_id": "ring", "actor_id": "c"}],  # trap 3 & 4: lost + wrong owner
+                referenced_secrets=[{"char_id": "c", "fact_id": "sec1"}],  # trap 5: unlearned secret
+                ending_tag="cliffhanger_voice",  # trap 6: ending cooldown
+                motif_tags=["auction"],  # trap 7: motif cooldown (warn)
+                opening_new_major_thread=True,  # trap 8: too many overdue threads
+            )
+            codes = {x["code"] for x in res["issues"]}
+            self.assertEqual(res["exit_code"], 2)
+            for expected in (
+                "TIMELINE_REGRESSION", "DEAD_CHAR_ACTS", "UNAVAILABLE_ITEM",
+                "ITEM_OWNER_MISMATCH", "SECRET_NOT_LEARNED", "ENDING_COOLDOWN",
+                "MOTIF_COOLDOWN", "TOO_MANY_OVERDUE_THREADS",
+            ):
+                self.assertIn(expected, codes)
+
+    def test_200_chapter_synthetic_stress_test(self):
+        dbp = self._mem_db()
+        with open_story_db(dbp) as db:
+            init_db(db, title="Stress200", genre="xianxia")
+            for ch in range(1, 201):
+                append_event(db, chapter=ch, story_day=float(ch), event_type="char_register", subject_id="mc", payload={"name": "Nhân Vật Chính", "realm": f"Tầng {ch}"})
+                if ch % 20 == 0:
+                    append_event(db, chapter=ch, story_day=float(ch), event_type="char_register", subject_id=f"npc-{ch}", payload={"name": f"NPC {ch}"})
+                    append_event(db, chapter=ch, story_day=float(ch), event_type="relation_change", subject_id="mc", object_id=f"npc-{ch}", payload={"rel_type": "rival", "weight": -0.5})
+                if ch == 50:
+                    append_event(db, chapter=ch, story_day=float(ch), event_type="char_status", subject_id="npc-20", payload={"status": "dead"})
+                if ch == 120:
+                    append_event(db, chapter=ch, story_day=float(ch), event_type="secret_revealed", subject_id="mc", object_id="ancient-seal", payload={"text": "Ấn cổ nằm dưới vực"})
+                append_event(db, chapter=ch, story_day=float(ch), event_type="chapter_ending", subject_id=f"end-{ch % 6}", payload={"tag": f"end_{ch % 6}"})
+                upsert_summary(db, level="chapter", range_start=ch, range_end=ch, title=f"Ch {ch}", text=f"Diễn biến chương {ch} về luyện dược, đấu khí và cổ ấn." * 4, entity_ids=["mc"])
+            upsert_summary(db, level="arc", range_start=151, range_end=200, title="Arc 4", text="Tóm tắt arc 4.")
+            rebuild_projections(db)
+
+            t0 = time.perf_counter()
+            pack = assemble_context_pack(
+                db, chapter=201, active_chars=["mc", "npc-180"], recall_query="cổ ấn",
+                beat_summary="Chạm trán ở hẻm núi", prev_tail="Cánh cửa đá khẽ mở.", max_tokens=8000,
+            )
+            elapsed_ms = (time.perf_counter() - t0) * 1000
+            self.assertLessEqual(pack["estimated_tokens"], 8000)
+            self.assertLess(elapsed_ms, 50.0, f"BCA too slow: {elapsed_ms:.1f}ms")
+            self.assertIn("ancient-seal", pack["markdown"])
+
+            # Verify dead npc-20 from ch.50 is still caught at ch.201!
+            chk = validate_chapter_plan(db, chapter=201, story_day=201, active_chars=["npc-20"])
+            self.assertEqual(chk["exit_code"], 2)
+            self.assertEqual(chk["issues"][0]["code"], "DEAD_CHAR_ACTS")
+
+            # Verify FTS5 recall & rollup detection
+            hits = search_summaries(db, "luyện dược", limit=3)
+            self.assertEqual(len(hits), 3)
+            rollups = pending_rollup_ranges(db, latest_chapter=200)
+            self.assertTrue(any(r["level"] == "cluster10" for r in rollups))
+
+    def test_style_metrics_and_critic_schema(self):
+        slop_text = (
+            "Hắn không khỏi hít sâu một hơi, trong lòng dâng lên một cảm giác khó tả. "
+            "Ánh mắt lóe lên một tia sáng lóe lên, khóe miệng nhếch lên. " * 10
+        )
+        good_text = (
+            "\"Cầm lấy đi.\" Lão đặt chén thuốc nứt xuống mép bàn.\n\n"
+            "Hàn Dật không vội chạm vào. Hơi đắng bám tận đầu lưỡi, khác hẳn thứ dược liệu rẻ tiền ngoài phường.\n\n"
+            "\"Giá bao nhiêu?\"\n\n"
+            "\"Ba đồng bạc, không mặc cả.\" Ngón tay gầy gõ khẽ lên vách lò, đếm nhịp như sợ lửa tắt."
+        )
+        m_slop = analyze_chapter_prose(slop_text)
+        m_good = analyze_chapter_prose(good_text)
+        self.assertGreater(m_slop["slop_score"], m_good["slop_score"])
+        self.assertIn("HIGH_SLOP_PHRASES", m_slop["flags"])
+
+        bad_critic = {"chapter": 1, "pass": True, "scores": {"pacing": 4}, "issues": [{"quote": "", "fix_hint": ""}], "model": "muse"}
+        self.assertFalse(validate_critic_report(bad_critic)["ok"])
+        good_critic = {
+            "chapter": 1, "pass": True,
+            "scores": {"pacing": 4, "prose": 4, "continuity": 5, "voice": 4},
+            "issues": [{"quote": "khóe miệng nhếch lên", "fix_hint": "thay bằng cử chỉ cụ thể"}],
+            "model": "muse",
+        }
+        self.assertTrue(validate_critic_report(good_critic)["ok"])
+
+        dbp = self._mem_db()
+        with open_story_db(dbp) as db:
+            init_db(db)
+            save_critic_report(db, good_critic, metrics=m_good)
+            row = db.execute("SELECT pass, model FROM critic_reports WHERE chapter=1").fetchone()
+            self.assertEqual(row["pass"], 1)
+            self.assertEqual(row["model"], "muse")
+
+    def test_migrate_from_flat_world_state_json(self):
+        dbp = self._mem_db()
+        ws = {
+            "current_chapter": 30,
+            "current_day": 45,
+            "characters": {"luc-minh": {"name": "Lục Minh", "status": "active", "realm": "Luyện Khí 5"}},
+            "items": {"the-17": {"name": "Thẻ Thứ 17", "owner": "luc-minh", "status": "active"}},
+            "open_threads": [{"id": "a-quy", "title": "A Quý không đổi lời", "due_ch_max": 35}],
+            "relations": [{"src": "luc-minh", "dst": "a-quy", "type": "suspect", "weight": -0.2}],
+        }
+        with open_story_db(dbp) as db:
+            init_db(db, title="Lục Gia")
+            stats = migrate_from_world_state_json(db, ws)
+            self.assertGreaterEqual(stats["imported_events"], 4)
+            snap = export_world_state_snapshot(db)
+            self.assertEqual(snap["current_chapter"], 30)
+            self.assertIn("luc-minh", snap["characters"])
+            self.assertIn("the-17", snap["items"])
+            self.assertEqual(json.loads(json.dumps(snap))["open_threads"][0]["thread_id"], "a-quy")
+
+    def test_vietnamese_ascii_slug_and_muse_schema_migration(self):
+        self.assertEqual(_slug("Lục Trầm Chu"), "luc-tram-chu")
+        self.assertEqual(_slug("Đào Đường Cổ Đạo"), "dao-duong-co-dao")
+        self.assertEqual(_slug("Sổ Gia Phả Lục Gia"), "so-gia-pha-luc-gia")
+
+        dbp = self._mem_db()
+        ws = {
+            "current_chapter": 30,
+            "current_day": 108,
+            "target_chapters": 2000,
+            "characters": {
+                "Lục Trầm Chu": {"status": "active", "location": "Tổ trạch"},
+                "Đặng Thanh Đào": {"status": "active", "location": "Thương hội"},
+            },
+            "inventory_locations": {
+                "Sổ Gia Phả Lục Gia": {"owner": "Lục Trầm Chu", "location": "Thư phòng"},
+            },
+            "open_threads": {
+                "F001": {"summary": "Nợ cũ năm xưa", "planted": 2, "due_chapter": 35, "status": "open"},
+                "F002": {"summary": "Ấn ký mất tích", "planted": 5, "due": 40, "status": "open"},
+            },
+            "relationships": [
+                {"a": "Lục Trầm Chu", "b": "Đặng Thanh Đào", "type": "ally", "status": "trusting", "since_chapter": 6},
+                {"a": "Lục Trầm Chu", "b": "", "type": "invalid_missing_dst"},
+            ],
+            "event_flags": {"flag_ch10": "Đã mở từ đường"},
+            "banned_endings": ["Cắt cảnh bằng tiếng gọi bí ẩn"],
+        }
+        with open_story_db(dbp) as db:
+            init_db(db, title="Synthetic Muse Schema")
+            stats = migrate_from_world_state_json(db, ws)
+            # 2 chars + 1 item + 2 threads + 1 valid rel (invalid skipped) + 1 flag + 1 banned ending = 8
+            self.assertEqual(stats["imported_events"], 8)
+            snap = export_world_state_snapshot(db)
+            self.assertIn("luc-tram-chu", snap["characters"])
+            self.assertIn("dang-thanh-dao", snap["characters"])
+            self.assertEqual(snap["items"]["so-gia-pha-luc-gia"]["owner_id"], "luc-tram-chu")
+            self.assertEqual(len(snap["relations"]), 1)
+            self.assertEqual(snap["relations"][0]["src"], "luc-tram-chu")
+            self.assertEqual(snap["relations"][0]["dst"], "dang-thanh-dao")
+            self.assertEqual(snap["relations"][0]["valid_from_ch"], 6)
+            self.assertEqual({t["thread_id"] for t in snap["open_threads"]}, {"f001", "f002"})
+            pack = assemble_context_pack(
+                db, chapter=31, active_chars=["luc-tram-chu", "dang-thanh-dao"],
+                active_items=["so-gia-pha-luc-gia"],
+            )
+            self.assertLessEqual(pack["estimated_tokens"], 8000)
+            self.assertIn("Sổ Gia Phả Lục Gia", pack["markdown"])
+            self.assertIn("f001", pack["markdown"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,209 @@
+"""Budgeted Context Assembler (BCA) & 4-tier hierarchical summary helper.
+
+Keeps per-chapter writer context bounded to <= 8,000 tokens regardless of whether
+it is Chapter 10 or Chapter 1,999, pulling only relevant entities, temporal relations,
+character-scoped beliefs (`knowledge`), due `open_threads`, and FTS5 deep recall.
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+
+from .story_db import search_summaries
+
+CHARS_PER_TOKEN_EST = 3.2  # conservative Vietnamese estimate
+
+
+def est_tokens(text: str) -> int:
+    return round(len(text or "") / CHARS_PER_TOKEN_EST)
+
+
+def _trim_to_budget(text: str, max_tokens: int) -> str:
+    max_chars = int(max_tokens * CHARS_PER_TOKEN_EST)
+    if len(text) <= max_chars:
+        return text
+    return text[: max(0, max_chars - 20)].rstrip() + "\n… [truncated to budget]"
+
+
+def _summary_line(row: sqlite3.Row) -> str:
+    span = f"ch.{row['range_start']}" if row["range_start"] == row["range_end"] else f"ch.{row['range_start']}–{row['range_end']}"
+    title = f" — {row['title']}" if row["title"] else ""
+    return f"- [{row['level']} {span}{title}]: {row['text'].strip()}"
+
+
+def assemble_context_pack(
+    db: sqlite3.Connection,
+    *,
+    chapter: int,
+    active_chars: list[str] | None = None,
+    active_items: list[str] | None = None,
+    active_locations: list[str] | None = None,
+    beat_summary: str = "",
+    prev_tail: str = "",
+    global_anchors: str = "",
+    recall_query: str = "",
+    max_tokens: int = 8000,
+    ending_cooldown_ch: int = 3,
+    motif_cooldown_ch: int = 30,
+) -> dict:
+    """Assemble a strictly token-budgeted Markdown context pack for Chapter `chapter`."""
+    ch = int(chapter)
+    chars = list(dict.fromkeys(active_chars or []))
+    items = list(dict.fromkeys(active_items or []))
+
+    # L0: Global Anchors (~1k tok cap)
+    l0 = f"## L0 · Global Anchors (ch.{ch})\n" + (global_anchors.strip() or "(use book style card & world rules)")
+    l0 = _trim_to_budget(l0, int(max_tokens * 0.14))
+
+    # L1: Immediate History (last 3 chapters + tail of ch. N-1, ~3k tok cap)
+    recent_rows = db.execute(
+        """SELECT level, range_start, range_end, title, text FROM summaries
+           WHERE level='chapter' AND range_end < ? AND range_end >= ?
+           ORDER BY range_start""",
+        (ch, max(1, ch - 3)),
+    ).fetchall()
+    l1_parts = ["## L1 · Immediate History"]
+    for r in recent_rows:
+        l1_parts.append(_summary_line(r))
+    if prev_tail.strip():
+        l1_parts.append(f"\n### Tail of ch.{ch - 1}\n{prev_tail.strip()}")
+    if beat_summary.strip():
+        l1_parts.append(f"\n### Current Beat (ch.{ch})\n{beat_summary.strip()}")
+    l1 = _trim_to_budget("\n".join(l1_parts), int(max_tokens * 0.36))
+
+    # L2: Targeted Subgraph (active chars, items, temporal relations, character knowledge, due threads, cooldowns)
+    l2_parts = ["## L2 · Active World State (Targeted Subgraph)"]
+    if chars:
+        ph = ",".join("?" for _ in chars)
+        c_rows = db.execute(
+            f"SELECT id, name, status, realm, location, balance, voice_card_json FROM entities WHERE id IN ({ph})",
+            chars,
+        ).fetchall()
+        if c_rows:
+            l2_parts.append("### Active Characters")
+            for r in c_rows:
+                vc = json.loads(r["voice_card_json"] or "{}")
+                vnote = f" | voice: {vc.get('style', '')}" if vc.get("style") else ""
+                l2_parts.append(
+                    f"- {r['name']} (`{r['id']}`): status={r['status']}, realm={r['realm'] or '?'}, loc={r['location'] or '?'}, bal={r['balance']}{vnote}"
+                )
+        rel_rows = db.execute(
+            f"""SELECT src_id, dst_id, rel_type, weight, valid_from_ch, note FROM relations
+                WHERE valid_to_ch IS NULL AND (src_id IN ({ph}) OR dst_id IN ({ph}))
+                LIMIT 25""",
+            (*chars, *chars),
+        ).fetchall()
+        if rel_rows:
+            l2_parts.append("### Active Relations")
+            for r in rel_rows:
+                l2_parts.append(f"- `{r['src_id']}` —[{r['rel_type']} w={r['weight']}]→ `{r['dst_id']}` (from ch.{r['valid_from_ch']})")
+        kn_rows = db.execute(
+            f"""SELECT k.char_id, k.fact_id, k.certainty, f.text FROM knowledge k
+                JOIN facts f ON f.fact_id = k.fact_id
+                WHERE k.char_id IN ({ph}) AND k.learned_ch < ?
+                ORDER BY k.learned_ch DESC LIMIT 20""",
+            (*chars, ch),
+        ).fetchall()
+        if kn_rows:
+            l2_parts.append("### Known Facts (DO NOT leak unlearned secrets)")
+            for r in kn_rows:
+                l2_parts.append(f"- `{r['char_id']}` knows `{r['fact_id']}` ({r['certainty']}): {r['text']}")
+
+    if items:
+        ph = ",".join("?" for _ in items)
+        i_rows = db.execute(
+            f"SELECT id, name, status, owner_id, location FROM entities WHERE id IN ({ph})",
+            items,
+        ).fetchall()
+        if i_rows:
+            l2_parts.append("### Active Items")
+            for r in i_rows:
+                l2_parts.append(f"- {r['name']} (`{r['id']}`): status={r['status']}, owner=`{r['owner_id']}`, loc={r['location'] or '?'}")
+
+    due_rows = db.execute(
+        """SELECT thread_id, title, tier, introduced_ch, due_ch_max FROM open_threads
+           WHERE status IN ('open','hinted') AND (due_ch_max IS NULL OR due_ch_max <= ?)
+           ORDER BY COALESCE(due_ch_max, 999999), introduced_ch LIMIT 12""",
+        (ch + 10,),
+    ).fetchall()
+    if due_rows:
+        l2_parts.append("### Open Threads (Due / Near-Due)")
+        for r in due_rows:
+            due_s = f"due<=ch.{r['due_ch_max']}" if r["due_ch_max"] is not None else "open"
+            l2_parts.append(f"- `{r['thread_id']}` [{r['tier']}, {due_s}]: {r['title']} (ch.{r['introduced_ch']})")
+
+    recent_ends = [
+        r["tag"] for r in db.execute(
+            "SELECT DISTINCT tag FROM motif_log WHERE kind='ending' AND chapter < ? AND chapter >= ?",
+            (ch, max(1, ch - ending_cooldown_ch)),
+        )
+    ]
+    recent_motifs = [
+        r["tag"] for r in db.execute(
+            "SELECT DISTINCT tag FROM motif_log WHERE kind='motif' AND chapter < ? AND chapter >= ?",
+            (ch, max(1, ch - motif_cooldown_ch)),
+        )
+    ]
+    if recent_ends or recent_motifs:
+        l2_parts.append("### Cooldowns (Avoid Repeating)")
+        if recent_ends:
+            l2_parts.append(f"- Endings banned (last {ending_cooldown_ch}ch): {', '.join(recent_ends)}")
+        if recent_motifs:
+            l2_parts.append(f"- Motifs on cooldown (last {motif_cooldown_ch}ch): {', '.join(recent_motifs)}")
+    l2 = _trim_to_budget("\n".join(l2_parts), int(max_tokens * 0.30))
+
+    # L3: Hierarchical Arc/Cluster/Volume Summaries + FTS5 Deep Recall (~1.6k tok cap)
+    l3_parts = ["## L3 · Macro Arc & Deep Recall"]
+    for lvl in ("volume", "arc", "cluster10"):
+        row = db.execute(
+            """SELECT level, range_start, range_end, title, text FROM summaries
+               WHERE level=? AND range_end < ?
+               ORDER BY range_end DESC LIMIT 1""",
+            (lvl, ch),
+        ).fetchone()
+        if row:
+            l3_parts.append(_summary_line(row))
+    if recall_query.strip():
+        hits = search_summaries(db, recall_query, limit=4)
+        if hits:
+            l3_parts.append("### Deep Recall (FTS5)")
+            for h in hits:
+                l3_parts.append(f"- [{h['level']} ch.{h['range_start']}–{h['range_end']}]: {h['text'][:240]}")
+    l3 = _trim_to_budget("\n".join(l3_parts), int(max_tokens * 0.20))
+
+    markdown = "\n\n".join(part for part in (l0, l1, l2, l3) if part.strip())
+    tokens = est_tokens(markdown)
+    if tokens > max_tokens:
+        markdown = _trim_to_budget(markdown, max_tokens)
+        tokens = est_tokens(markdown)
+
+    return {
+        "chapter": ch,
+        "markdown": markdown,
+        "estimated_tokens": tokens,
+        "max_tokens": int(max_tokens),
+        "sections": {
+            "l0_tokens": est_tokens(l0),
+            "l1_tokens": est_tokens(l1),
+            "l2_tokens": est_tokens(l2),
+            "l3_tokens": est_tokens(l3),
+        },
+        "active_locations": list(active_locations or []),
+    }
+
+
+def pending_rollup_ranges(db: sqlite3.Connection, *, latest_chapter: int) -> list[dict]:
+    """Return missing `cluster10` (10ch), `arc` (50ch), or `volume` (250ch) rollup ranges."""
+    rollups = []
+    for level, size in (("cluster10", 10), ("arc", 50), ("volume", 250)):
+        full_blocks = int(latest_chapter) // size
+        for b in range(full_blocks):
+            start = b * size + 1
+            end = (b + 1) * size
+            exists = db.execute(
+                "SELECT 1 FROM summaries WHERE level=? AND range_start=? AND range_end=?",
+                (level, start, end),
+            ).fetchone()
+            if not exists:
+                rollups.append({"level": level, "range_start": start, "range_end": end})
+    return rollups
