@@ -10,7 +10,10 @@ from pathlib import Path
 
 from . import blind, craft, genres, review
 
+from .ab_gate import prepare_ab_gate, resolve_ab_gate
 from .bca import assemble_context_pack, pending_rollup_ranges
+from .evidence_timeline import load_and_check_timeline
+from .genre_guard import validate_critique_packet
 from .canon_validator import (
     pacing_report,
     save_critic_report,
@@ -132,6 +135,31 @@ def build_parser() -> argparse.ArgumentParser:
     p_be.add_argument("--min-words", type=int, default=4)
     p_be.add_argument("--threshold", type=float, default=0.70)
 
+    p_tl = sub.add_parser("check-timeline")
+    p_tl.add_argument("timeline_json")
+    p_tl.add_argument("--chapter-md", default="")
+
+    p_cg = sub.add_parser("check-critique")
+    p_cg.add_argument("critique_json")
+    p_cg.add_argument("--genre", default="")
+    p_cg.add_argument("--draft", default="")
+    p_cg.add_argument("--edited", default="")
+    p_cg.add_argument("--max-items", type=int, default=5)
+    p_cg.add_argument("--max-words", type=int, default=1500)
+
+    p_abp = sub.add_parser("ab-prepare")
+    p_abp.add_argument("out_dir")
+    p_abp.add_argument("option_a")
+    p_abp.add_argument("option_b")
+    p_abp.add_argument("--genre", default="")
+    p_abp.add_argument("--question", default="Bản nào khiến bạn muốn đọc tiếp chương kế hơn và giữ đúng chất thể loại hơn?")
+
+    p_abr = sub.add_parser("ab-resolve")
+    p_abr.add_argument("out_dir")
+    p_abr.add_argument("vote1_json")
+    p_abr.add_argument("vote2_json")
+    p_abr.add_argument("--author", default="")
+
     p_cr = sub.add_parser("critic-save")
     p_cr.add_argument("db")
     p_cr.add_argument("critic_json")
@@ -181,6 +209,30 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "genre-guide":
         result = genres.suggest(a.pack) if a.pack else {k: genres.suggest(k) for k in genres.PACKS}
         print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+    if a.cmd == "check-timeline":
+        res = load_and_check_timeline(a.timeline_json, chapter_md=a.chapter_md or None)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return int(res["exit_code"])
+    if a.cmd == "check-critique":
+        packet = json.loads(Path(a.critique_json).read_text(encoding="utf-8"))
+        draft_txt = Path(a.draft).read_text(encoding="utf-8") if a.draft else None
+        edited_txt = Path(a.edited).read_text(encoding="utf-8") if a.edited else None
+        res = validate_critique_packet(
+            packet, genre=a.genre, draft_text=draft_txt, edited_text=edited_txt,
+            max_items=a.max_items, max_words=a.max_words,
+        )
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return int(res["exit_code"])
+    if a.cmd == "ab-prepare":
+        res = prepare_ab_gate(a.out_dir, a.option_a, a.option_b, question=a.question, genre=a.genre)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0
+    if a.cmd == "ab-resolve":
+        v1 = json.loads(Path(a.vote1_json).read_text(encoding="utf-8"))
+        v2 = json.loads(Path(a.vote2_json).read_text(encoding="utf-8"))
+        res = resolve_ab_gate(a.out_dir, v1, v2, author_id=a.author)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
         return 0
     if a.cmd in ("profile-set", "finalize-chapter", "audit-book"):
         try:

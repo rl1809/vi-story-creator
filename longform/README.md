@@ -33,6 +33,10 @@ python3 -m longform.cli meta-set story.sqlite3 glossary_lock "Cảnh giới A->B
 python3 -m longform.cli context-pack story.sqlite3 --chapter 31 --previous-md chuong-030.md --beat-json beat-031.json --chars luc-tram-chu --recall "So Gia Pha"
 python3 -m longform.cli style-check chuong-031.md --ancient --strict
 python3 -m longform.cli check-boundaries chuong/
+python3 -m longform.cli check-timeline evidence-timeline.json --chapter-md chuong-005.md
+python3 -m longform.cli check-critique critique.json --genre horror --draft nhap/chuong-005.md --edited chuong/chuong-005.md
+python3 -m longform.cli ab-prepare ab-out nhap/chuong-005.md chuong/chuong-005.md --genre horror
+python3 -m longform.cli ab-resolve ab-out vote1.json vote2.json --author writer-session
 python3 -m longform.cli cross-repeats chuong/
 python3 -m longform.cli habit-report chuong/
 python3 -m longform.cli critic-save story.sqlite3 critic-031.json --chapter-md chuong-031.md --strict-craft --require-logic-audit
@@ -47,6 +51,11 @@ python3 -m longform.cli export-snapshot story.sqlite3 --out theo-doi/world-state
 - **Anti-monotony gate**: emit `chapter_pacing` (`conflict_type`, `is_payoff`, `uses_golden_finger`) every chapter. `check-canon` blocks **`LEDGER_MONOTONY`** (`>=2` consecutive `ledger` chapters before another `ledger`), warns on `>=3` consecutive same non-ledger conflict, warns **`MISSING_CLUSTER_PAYOFF`** if 0 payoffs per 10 chapters, and warns **`FROZEN_GOLDEN_FINGER`** if golden finger goes unused for 10 chapters.
 - **6-field Arc Outline (`check-arc`)**: every `dan-y-arc-*.md` (>=80 words) must specify `Mục tiêu`, `Phản diện`, `Bàn tay vàng`, `Cảnh giới`, `Bản đồ`, and `Payoff` / `Cao trào`.
 - **Ancient & quality checks (`style-check --ancient --strict`)**: flags modern narration pronouns (`anh`/`cô ấy`...), anachronisms (`dầu máy`, `ô tô`, `xi măng`...), office register (`kế hoạch`, `phân công`, `thông tin`...), **4th-wall/edit leaks (`META_TEXT`: `ch.25`, `như đã kể`, `chương 4` outside title)**, **adjacent stutters (`STUTTER_TYPO`: `lá lá`, `linh linh`, `ấu ấu`)**, mid-sentence caps (`MID_SENTENCE_CAP`: `, Nàng`), **raw JSON day labels (`RAW_DAY_LABEL`: `Sáng ngày sáu`, `Đêm ngày mười ba` — use natural phrasing like *sáng hôm sau*, *hai ngày sau*)**, **editorial checklist leaks (`CHECKLIST_LEAK`)**, **intra-chapter backward/repeated timeline jumps (`TIMELINE_JUMP_BACK`)**, and **intra-chapter duplicate/stitched paragraph beats (`DUPLICATE_PARAGRAPH_BEAT`)**. `--strict` exits `2` on `META_TEXT`, `ANACHRONISM`, `STUTTER_TYPO`, `TIMELINE_JUMP_BACK`, and `DUPLICATE_PARAGRAPH_BEAT`.
+- **Pure-Muse Anti-Regression & Deterministic Logic Gates**:
+  - **`check-timeline` (`evidence_timeline.py`)**: deterministic timestamp/artifact graph blocking `VIEWED_BEFORE_CREATED`, `USED_AFTER_EXPIRY`, `CITED_BEFORE_KNOWING`, and `INVALID_WINDOW` (accepts numeric minutes or `HH:MM` / `D<n> HH:MM`).
+  - **`check-critique` (`genre_guard.py`)**: caps critique bloat (`max_items=5`, `max_words=1500`), enforces `GENRE_GUARDRAILS` (blocks comedy→ledger/contract drift, horror→post-hook verification drift, romance→investigation takeover, mystery→narration patching), and locks `protected_beats` verbatim across draft→edit.
+  - **`ab-prepare` / `ab-resolve` (`ab_gate.py`)**: sealed **AB/BA order-consistent pairwise blind gate** — accepts an edited draft or alternative beat **only** when it beats Option A under BOTH swapped display orders; ties/position-bias roll back automatically (`INCONSISTENT_ROLLBACK`).
+  - **Pre-lock opening gate (`production.preflight_opening`)**: runs strict V3 style checks on `nhap/chuong-001.md` before `freeze()` locks Ch.1 byte-for-byte.
 - **Cross-chapter boundary echo gate (`check-boundaries`)**: exits `2` when the closing sentence(s) of ch.N are echoed verbatim or near-verbatim (`>= 0.70` bigram overlap) at the start of ch.N+1.
 - **Canon math & countdown checks (`check-canon` + L2)**: supports optional `planned_spend: [{char_id, amount, note}]` (blocks **`INSUFFICIENT_BALANCE`** exit `2` when `balance < sum(amount) per character`) and checks open `pending_commitments.due_day` against `story_day` (warns **`COMMITMENT_OVERDUE_DAY`**). `context-pack` L2 prints **`Current Story Day`** and exact **`due in Xd` / `OVERDUE`** countdowns.
 - **Habit ticks (`habit-report`)**: catches overused props/catchphrases across chapters (e.g., `gõ nhịp`, `cười hiền`, `tiền trao cháo múc`, `nửa chiếc bánh`, and balance checkoff tics like `ghi nhớ rồi gạt đi`, `không đếm lại`).

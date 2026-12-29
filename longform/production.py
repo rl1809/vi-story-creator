@@ -7,7 +7,8 @@ import tempfile
 from . import craft, editorial, studio, review, revision
 from . import (init_db, open_story_db, validate_arc_outline, validate_beat_plan,
                validate_chapter_plan, assemble_context_pack, pacing_report, BEAT_AUDIT_KEYS,
-               LOGIC_AUDIT_KEYS, REQUIRED_CRAFT_SCORES, export_world_state_snapshot)
+               LOGIC_AUDIT_KEYS, REQUIRED_CRAFT_SCORES, export_world_state_snapshot,
+               analyze_chapter_prose, STRICT_BLOCK_FLAGS)
 from .craft import fields, require
 from .studio import save, read, digest
 
@@ -122,10 +123,21 @@ def context(root,sha,n):
         print(parts[0],parts[n],tail,sep='\n')
 
 
+def preflight_opening(path, *, ancient=False):
+    """Run strict V3 style checks on a candidate opening BEFORE byte-locking Ch.1."""
+    res = analyze_chapter_prose(Path(path).read_text(encoding='utf-8'), ancient=ancient)
+    hard = [f for f in res['flags'] if f in STRICT_BLOCK_FLAGS]
+    require(not hard, f"opening failed strict V3 gate: {hard}")
+    return res
+
+
 def freeze(root,sha,writer):
     verify(root,sha)
     require(writer.strip(),'writer session required')
-    stamps=hashes(root,'nhap',len(design(root)[2]))
+    plan, spec, beats = design(root)
+    stamps=hashes(root,'nhap',len(beats))
+    ancient = spec['lenses'][0] in ('xianxia', 'wuxia', 'historical')
+    preflight_opening(root/'nhap/chuong-001.md', ancient=ancient)
     for n in range(1,len(stamps)+1):
         require(read(root/f'truoc-{n:02}.json')['previous']==stamps[:n-1],'missing draft context')
     save(root/'ban-nhap.json',dict(writer=writer,chapters=stamps))

@@ -81,7 +81,7 @@ REDUPLICATIVE_ALLOW = frozenset({
     "mới", "tự", "nhiều", "ít", "không", "có", "một", "hai", "ba", "bốn", "năm", "sáu",
     "hơn", "lại", "đang", "nhanh", "khẽ", "sớm", "muộn", "trước", "sau", "trên", "dưới",
     "trong", "ngoài", "vòng", "lúc", "chằm", "cười", "lục", "bập", "sầm", "buốt", "thình",
-    "vù", "ào", "hùm", "gật", "lắc", "tạch", "vun", "lách", "lộp",
+    "vù", "ào", "hùm", "gật", "lắc", "tạch", "vun", "lách", "lộp", "chỉ",
 })
 
 STUTTER_RE = re.compile(r"\b([a-zA-ZÀ-ỹ]+)\s+\1\b", re.IGNORECASE | re.UNICODE)
@@ -189,9 +189,21 @@ def _detect_duplicate_paragraph_beats(body_no_title: str) -> list[dict]:
             union = len(bg_i | bg_j)
             jacc = len(bg_i & bg_j) / union if union else 0.0
             shared_g5 = sorted(g5_i & g5_j)
+            # Count non-overlapping shared 5-gram spans so one callback phrase
+            # (e.g. a 7–8 word clue) doesn't masquerade as a duplicated beat.
+            non_overlap = 0
+            idx_k = 0
+            g5_set = g5_i & g5_j
+            while idx_k <= len(toks[j]) - 5:
+                gram = " ".join(toks[j][idx_k : idx_k + 5])
+                if gram in g5_set:
+                    non_overlap += 1
+                    idx_k += 5
+                else:
+                    idx_k += 1
             is_near_dup = jacc >= 0.42
-            is_adjacent_echo = (j - i) <= 4 and (len(shared_g5) >= 3 or jacc >= 0.28)
-            is_far_block_dup = len(shared_g5) >= 4
+            is_adjacent_echo = (j - i) <= 4 and (non_overlap >= 2 or len(shared_g5) >= 3 or jacc >= 0.28)
+            is_far_block_dup = non_overlap >= 2 or jacc >= 0.30
             if is_near_dup or is_adjacent_echo or is_far_block_dup:
                 hits.append({
                     "p1": i + 1,
