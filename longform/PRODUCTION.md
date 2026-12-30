@@ -28,3 +28,11 @@ Trong mỗi dòng bien-tap.json thêm ba mục bắt buộc và hai mục theo t
 - appointments khi hẹn trong cụm, mảng các [ngày tới hạn, số chương thực hiện, trích lời hẹn]. Đối chiếu ngày với lịch kế hoạch. Các trích từ bốn từ nguyên văn.
 
 Duyệt lại các đoạn đổi trong theo-doi/doi-chieu.json và các cặp possible_denials (chỉ là gợi ý dò phủ định, dễ dương tính giả). Đối chiếu thủ công với ngữ cảnh hai chương trước khi chấp thuận. Định danh kết quả, không gian và lịch dựa vào khai báo của biên tập viên. Không tự chứng minh được ngữ nghĩa. Khi đánh giá, tạo blind-pack cho nhap và chuong, chỉ đưa doc cho người chưa tham gia viết hay sửa. Chấm riêng trước khi giải khóa. Ghi rõ cảnh được và mất ở mỗi bản. Dùng kết quả revision_compare để kiểm đúng nguồn, vai và mức tăng giảm. Chỉ phát hành khi có duyệt độc lập.
+
+## Quy trình chuẩn pure-Muse (từ `16311ad` trở đi)
+
+1. **Khóa đầu vào & mở đầu**: kiểm `nhap/chuong-001.md` qua `preflight_opening` (chặn cứng trước khi `freeze()` khóa byte). Dùng `dan-y-arc-1.md` (`check-arc` 6/6) theo rolling-window; chưa viết arc kế.
+2. **Khóa logic deterministic trước khi viết** (bắt buộc với trinh thám/kinh dị/đô thị có mốc giờ hoặc bằng chứng): chạy `python3 -m longform.cli check-timeline evidence-timeline.json` đạt `exit 0` trước khi viết văn xuôi, và kiểm lại với `--chapter-md` sau khi viết.
+3. **Phản biện gọn & bảo vệ chất thể loại**: trước khi biên tập, lập `critique.json` tối đa `5` mục / `<= 1.500` từ kèm `2–3` `protected_beats` nguyên văn. Chạy `python3 -m longform.cli check-critique critique.json --genre <g> --draft <nhap> --edited <sua>` — chặn `CRITIQUE_OVER_ITEM_CAP`, `CRITIQUE_OVER_WORD_CAP`, `GENRE_DRIFT_EDIT`, và `PROTECTED_BEAT_BROKEN`.
+4. **Cổng giữ/lùi bản sửa AB/BA**: mọi bản sửa lớn hoặc `Best-of-2` ở cảnh bước ngoặt phải đi qua `ab-prepare` + 2 phiên giám khảo độc lập chấm mù đảo thứ tự + `ab-resolve`. Chỉ nhận `ACCEPT_B` khi bản B thắng cả hai vòng; hòa hoặc bias vị trí tự rollback về A (`KEEP_A_ROLLBACK` / `INCONSISTENT_ROLLBACK`).
+5. **Chốt cụm**: chạy `style-check --strict` (đếm thoại cả ngoặc kép lẫn gạch ngang `— `), `check-boundaries`, `habit-report`, `cross-repeats`, `pacing-report`, `summary-put cluster10`, và `export-snapshot`.

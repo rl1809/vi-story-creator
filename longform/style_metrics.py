@@ -19,6 +19,37 @@ from collections import Counter
 WORD_RE = re.compile(r"\w+", re.UNICODE)
 SENT_SPLIT_RE = re.compile(r"[.!?…\n]+")
 DIALOGUE_RE = re.compile(r'["“][^"”\n]+["”]')
+DASH_DIALOGUE_LINE_RE = re.compile(r'^\s*[—–]\s*(.+)$', re.MULTILINE)
+
+
+def _extract_dialogue_spans(raw: str) -> tuple[int, str]:
+    """Return `(total_dialogue_chars, text_without_dialogue)` for quotes and dash lines."""
+    spans: list[tuple[int, int]] = []
+    for m in DIALOGUE_RE.finditer(raw):
+        spans.append((m.start(), m.end()))
+    for m in DASH_DIALOGUE_LINE_RE.finditer(raw):
+        # Match full dash-introduced dialogue line (including trailing speech unless split by attribution)
+        # Keep lines outside quotes to avoid double counting.
+        ls, le = m.start(), m.end()
+        if any(a <= ls and le <= b for a, b in spans):
+            continue
+        spans.append((ls, le))
+    spans.sort()
+    merged: list[tuple[int, int]] = []
+    for s, e in spans:
+        if merged and s <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], e))
+        else:
+            merged.append((s, e))
+    dlg_chars = sum(e - s for s, e in merged)
+    parts: list[str] = []
+    cur = 0
+    for s, e in merged:
+        parts.append(raw[cur:s])
+        parts.append(" ")
+        cur = e
+    parts.append(raw[cur:])
+    return dlg_chars, "".join(parts)
 
 DEFAULT_SLOP_PHRASES = (
     "trong lòng dâng lên",
@@ -262,8 +293,8 @@ def analyze_chapter_prose(
     else:
         burstiness = 0.0
 
-    # Dialogue ratio (chars inside quotes / total chars)
-    dlg_chars = sum(len(m.group(0)) for m in DIALOGUE_RE.finditer(raw))
+    # Dialogue ratio (chars inside quotes or Vietnamese dash-dialogue lines / total chars)
+    dlg_chars, narration_no_dlg = _extract_dialogue_spans(raw)
     dialogue_ratio = dlg_chars / max(1, len(raw))
 
     paras = [p.strip() for p in re.split(r"\n\s*\n", raw) if p.strip()]
@@ -312,7 +343,7 @@ def analyze_chapter_prose(
     anachronisms: dict[str, int] = {}
     office_terms: dict[str, int] = {}
     if ancient:
-        narration = DIALOGUE_RE.sub(" ", raw)
+        narration = narration_no_dlg
         modern_narration_pronouns = len(MODERN_NARRATION_PRONOUN_RE.findall(narration))
         if modern_narration_pronouns >= 3:
             penalty += min(10.0, modern_narration_pronouns * 0.25)

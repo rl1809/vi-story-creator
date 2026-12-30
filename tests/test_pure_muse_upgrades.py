@@ -130,6 +130,18 @@ class TestPureMuseUpgrades(unittest.TestCase):
             with self.assertRaises(ValueError):
                 resolve_ab_gate(gate, vote_for("round1", "A", "writer1"), vote_for("round2", "A", "j2"), author_id="writer1")
 
+    def test_dash_dialogue_counted_and_masked_in_ancient_mode(self):
+        prose = (
+            "— Anh đi đâu vậy?\n\n"
+            "— Ta ra bến sớm, — hắn đáp.\n\n"
+            "— Chừng nào anh quay lại?\n\n"
+            "— Tới trưa sẽ về, — hắn nói khẽ rồi khép cửa gỗ."
+        )
+        res = analyze_chapter_prose(prose, ancient=True)
+        self.assertGreater(res["dialogue_ratio"], 0.5)
+        self.assertEqual(res["modern_narration_pronouns"], 0)
+        self.assertNotIn("MODERN_NARRATION_PRONOUN", res["flags"])
+
 
 if __name__ == "__main__":
     unittest.main()
